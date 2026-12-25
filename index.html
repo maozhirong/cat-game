@@ -1,0 +1,1419 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#FFF3E0">
+<title>猫猫美食找茬 · 纯线上 IAA 广告变现原型</title>
+<!--
+  ===========================================================================
+  《猫猫美食找茬》P0 · 纯线上互动娱乐 / IAA 广告变现原型（单文件）
+  ---------------------------------------------------------------------------
+  · 原生 HTML/CSS/JS，零 CDN / 零外链 / 零依赖，file:// 双击可开，也可静态托管。
+  · 素材默认由内联 SVG 程序化生成（BASE_SCENES + DIFF_BANK）。
+  · 定位：纯线上、不依赖线下商家；奖品全部为游戏内虚拟道具 / 猫粮 / 皮肤。
+    不发放任何真实优惠券、不涉现金提现、不接真实支付；广告为模拟弹窗，不接真实 SDK。
+  · P0 范围：3 关找茬 + 猫粮经济 + 猫粮商店 + 猫猫盲盒 + 广告适配层。
+    不做：每日签到 / 每日挑战 / 图鉴收集 / 随机关卡模板。
+  · 【替换真实 AI 图只需改 3 处】见文件底部【替换指南】：
+      ① level.imageA / level.imageB；② 同 level 的 diffPoints；③ 可选 title / diffDescriptions。
+      file:// 本地打开外部图可能受路径/跨域影响，建议同目录相对路径或静态托管。
+  · 【迁移小游戏 SDK 3 步】见文件底部【SDK 迁移指南】与「5. 广告适配层」注释。
+  · 绘图 / 判定 / 高亮圈共用同一份 diffPoints；命中用 getBoundingClientRect 实时换算。
+  ===========================================================================
+-->
+<style>
+/* ===================== 基础与主题 ===================== */
+:root{
+  --cream:#FFF6E8; --cream-2:#FFEACB; --paper:#FFFFFF;
+  --orange:#FF9F43; --peach:#FF8A65; --pink:#FF6F91; --rose:#FF5C8A;
+  --mint:#8FE3C4; --blue:#6FC5E8; --purple:#A98AF0; --yellow:#FFD05B;
+  --ink:#6B4B3A; --ink-soft:#9A7C68; --line:#F0D9BC;
+  --shadow:0 8px 0 rgba(180,120,70,.16), 0 12px 26px rgba(180,120,70,.18);
+  --font: system-ui, -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{margin:0; padding:0; width:100%; min-height:100%;}
+body{
+  font-family:var(--font); color:var(--ink); background:#FFE7C7;
+  background-image: radial-gradient(circle at 12% 8%, rgba(255,255,255,.55) 0 18px, transparent 19px),
+                    radial-gradient(circle at 88% 82%, rgba(255,255,255,.45) 0 24px, transparent 25px);
+  -webkit-text-size-adjust:100%;
+}
+button{font-family:inherit; cursor:pointer; border:0; color:inherit;}
+button:disabled{cursor:not-allowed; opacity:.5; filter:grayscale(.35);}
+#app{
+  position:relative; width:min(100vw, 480px); min-height:100dvh; margin:0 auto;
+  background:linear-gradient(180deg, #FFF9EE 0%, #FFF0DC 100%);
+  box-shadow:0 0 40px rgba(150,100,60,.22); overflow:hidden;
+}
+.screen{display:none; flex-direction:column; height:100dvh; min-height:100dvh; padding:14px 16px calc(14px + env(safe-area-inset-bottom)); overflow-y:auto;}
+.screen.active{display:flex;}
+.card{background:var(--paper); border:3px solid var(--line); border-radius:26px; box-shadow:var(--shadow); padding:18px; margin:10px 0;}
+.title-xl{font-size:30px; font-weight:900; letter-spacing:1px; line-height:1.25; margin:6px 0 4px; text-align:center;}
+.title-lg{font-size:23px; font-weight:900; margin:4px 0 8px; text-align:center;}
+.sub{font-size:14px; color:var(--ink-soft); line-height:1.65; text-align:center;}
+.emoji{font-size:44px; text-align:center; line-height:1.1; margin:6px 0;}
+.pill{display:inline-block; padding:5px 13px; border-radius:999px; font-size:13px; font-weight:800; background:var(--cream-2); color:var(--ink); border:2px solid var(--line); margin:3px;}
+.pill.hot{background:#FFE3EC; border-color:#FFB8CE; color:#C2386A;}
+.btn{
+  display:block; width:100%; padding:14px 16px; margin:9px 0; border-radius:18px;
+  font-size:17px; font-weight:900; letter-spacing:.5px; text-align:center;
+  transition:transform .12s ease, box-shadow .12s ease;
+  border:3px solid rgba(255,255,255,.65);
+}
+.btn:active{transform:translateY(3px) scale(.985);}
+/* 主/粉 CTA：禁用白字压暖橙/粉底（白字实测仅 2.3:1），统一深棕 #3E2C20 粗体 17px/900 */
+.btn-primary{background:linear-gradient(180deg,#FFB35C,#FF8A4C); color:#3E2C20; box-shadow:0 6px 0 #E0703A, 0 10px 18px rgba(224,112,58,.32);}
+.btn-pink{background:linear-gradient(180deg,#FF8FB1,#FF6F91); color:#3E2C20; box-shadow:0 6px 0 #DC4E76, 0 10px 18px rgba(220,78,118,.3);}
+.btn-mint{background:linear-gradient(180deg,#A6ECD2,#71D6B4); color:#1D6C55; box-shadow:0 6px 0 #4FB896, 0 10px 18px rgba(79,184,150,.3);}
+.btn-ghost{background:#FFF8EE; color:var(--ink); box-shadow:0 5px 0 #EBD6BB; border-color:var(--line);}
+.btn-sm{font-size:15px; padding:11px 12px; border-radius:15px;}
+.btn-row{display:flex; gap:10px;}
+.btn-row .btn{flex:1;}
+/* 常驻经济条：猫粮余额 / 道具数 */
+.economy{
+  display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap;
+  padding:8px 10px; border-radius:16px; background:linear-gradient(135deg,#FFF0C9,#FFE1E9);
+  border:3px solid #FFD79A; font-size:14px; font-weight:900; margin:8px 0;
+}
+.economy span{white-space:nowrap;}
+.economy b{color:#C2385F; font-size:16px;}
+.economy-mini{font-size:13px;}
+.disclaimer{
+  margin-top:auto; padding:10px 12px; border-radius:14px; font-size:13.5px; line-height:1.6;
+  color:var(--ink); background:#FFF1DE; border:2px dashed #F0D2AB; text-align:center;
+}
+.disclaimer strong{color:#C05A3C;}
+.hero{
+  margin:14px 0 6px; padding:20px 16px; border-radius:30px; text-align:center;
+  background:linear-gradient(160deg,#FFE9BE,#FFD9C4 55%,#FFE7EC);
+  border:4px solid #fff; box-shadow:var(--shadow); position:relative; overflow:hidden;
+}
+.hero::after{content:""; position:absolute; inset:0; pointer-events:none;
+  background-image:radial-gradient(circle at 20% 20%, rgba(255,255,255,.7) 0 10px, transparent 11px),
+                   radial-gradient(circle at 82% 70%, rgba(255,255,255,.6) 0 14px, transparent 15px);}
+.hero-cat{font-size:60px; line-height:1; margin:2px 0 8px;}
+.rule-list{font-size:14px; line-height:1.9; margin:6px 0 0; padding-left:20px; text-align:left; color:var(--ink);}
+details.tip{font-size:12.5px; color:var(--ink-soft); line-height:1.65; margin:8px 2px;}
+details.tip summary{cursor:pointer; font-weight:700; color:#A8744F;}
+/* HUD */
+#screen-game{padding:12px 14px calc(10px + env(safe-area-inset-bottom)); overflow:hidden;}
+.hud{display:flex; flex-direction:column; gap:7px; flex:0 0 auto;}
+.hud-top{display:flex; align-items:center; justify-content:space-between; gap:8px;}
+.hud-level{font-size:15px; font-weight:900; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.hud-timer{font-size:22px; font-weight:900; font-variant-numeric:tabular-nums; padding:5px 12px; border-radius:14px; background:#FFF0D2; border:2px solid #FFD79A; color:#D9802F; min-width:82px; text-align:center;}
+.hud-timer.danger{background:#FFE0E6; border-color:#FF9FB8; color:#D2385F; animation:blink .7s ease-in-out infinite;}
+.hud-bar{height:11px; border-radius:99px; background:#F5E4CC; overflow:hidden; border:2px solid #fff;}
+.hud-bar > i{display:block; height:100%; width:0%; border-radius:99px; background:linear-gradient(90deg,#FFD05B,#FF8A65); transition:width .35s ease;}
+.hud-meta{display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:13.5px; font-weight:800;}
+.found-num{color:#D2385F;}
+.progress-dots{display:flex; gap:5px;}
+.progress-dots i{width:9px; height:9px; border-radius:50%; background:#EAD6BC;}
+.progress-dots i.on{background:var(--pink); box-shadow:0 0 0 2px #FFD9E5;}
+.progress-dots i.done{background:var(--mint);}
+/* 图片对比区 */
+.compare{flex:1 1 auto; min-height:0; display:flex; gap:9px; align-items:stretch; justify-content:center; margin:9px 0; padding:0;}
+.compare.col{flex-direction:column;}
+.compare.row{flex-direction:row;}
+.panel{flex:1 1 0; min-width:0; min-height:0; position:relative; overflow:hidden; background:#FFFDF8; border:3px solid #fff; border-radius:20px; box-shadow:0 4px 0 rgba(190,140,90,.18), 0 8px 18px rgba(190,140,90,.14);}
+.panel .tag{position:absolute; z-index:5; top:7px; left:7px; padding:3px 10px; border-radius:99px; font-size:11.5px; font-weight:900; color:#fff; background:rgba(107,75,58,.72); pointer-events:none;}
+.panel .tag.b{background:rgba(255,111,145,.88);}
+.scene-svg, .scene-img{display:block; width:100%; height:100%;}
+.scene-img{object-fit:contain; background:#FFFDF8;}
+.stage{position:absolute; pointer-events:none; z-index:4;}
+.marks{position:absolute; inset:0; pointer-events:none;}
+.mark{position:absolute; transform:translate(-50%,-50%); width:clamp(36px, 9%, 96px); aspect-ratio:1; border-radius:50%; border:3px solid var(--rose); box-shadow:0 0 0 3px rgba(255,255,255,.9), 0 0 14px rgba(255,92,138,.65); background:rgba(255,92,138,.08);}
+.mark::after{content:"✓"; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:15px; font-weight:900; color:var(--rose);}
+.mark.pulse{border-color:var(--purple); background:rgba(169,138,240,.16); box-shadow:0 0 0 3px rgba(255,255,255,.9), 0 0 20px rgba(169,138,240,.9); animation:pulse 1s ease-in-out infinite;}
+.mark.pulse::after{content:"?"; color:var(--purple);}
+.panel.shake{animation:shake .34s ease-in-out;}
+.game-foot{flex:0 0 auto; display:flex; gap:8px; align-items:center; flex-wrap:wrap;}
+.game-foot .btn{margin:0; flex:1; min-width:96px;}
+.hint-count{font-size:12px; opacity:.85;}
+/* Toast */
+#toast{position:fixed; z-index:120; left:50%; top:14%; transform:translate(-50%,-14px); min-width:180px; max-width:86vw; padding:11px 18px; border-radius:16px; text-align:center; font-size:15px; font-weight:900; color:#fff; background:#E4577A; box-shadow:0 8px 22px rgba(200,60,100,.35); opacity:0; pointer-events:none; transition:opacity .18s ease, transform .18s ease;}
+#toast.show{opacity:1; transform:translate(-50%,0);}
+#toast.good{background:#3FAE88;}
+/* 弹窗 */
+.modal{display:none; position:fixed; z-index:80; inset:0; padding:16px; align-items:center; justify-content:center; background:rgba(90,60,40,.5); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); overflow-y:auto;}
+.modal.active{display:flex;}
+.modal-card{width:min(100%, 452px); max-height:92dvh; overflow-y:auto; background:var(--paper); border:4px solid #fff; border-radius:26px; box-shadow:0 14px 40px rgba(90,60,40,.35); padding:16px;}
+.modal-card h2{margin:2px 0 8px; font-size:22px; text-align:center;}
+.modal-close{display:block; margin:6px auto 0; width:100%; padding:11px; border-radius:14px; font-size:15px; font-weight:800; background:#FFF1DE; color:var(--ink);}
+/* 概率公示：完整、同屏常驻、≥14px、不折叠不小字 */
+.prob-board{background:#FFF8EC; border:3px solid #FFDCA8; border-radius:18px; padding:12px; margin:10px 0;}
+.prob-board h3{margin:0 0 6px; font-size:16px; color:#C06A2C;}
+.prob-table{width:100%; border-collapse:collapse; font-size:14px;}
+.prob-table th, .prob-table td{padding:8px 6px; border-bottom:2px solid #F3E2C7; text-align:left; vertical-align:middle;}
+.prob-table th{font-size:14px; color:#A8744F; background:#FFEFD6;}
+.prob-table td.prob{font-size:16px; font-weight:900; color:#D2385F; text-align:right; white-space:nowrap;}
+.prob-table tr.sum td{font-weight:900; background:#FFE9CC; border-bottom:0;}
+.rule-box{font-size:14px; line-height:1.75; background:#F2FBF7; border:3px solid #BDEBD6; border-radius:18px; padding:12px; margin:10px 0;}
+.rule-box b{color:#278264;}
+.rule-box ol{margin:6px 0 0; padding-left:20px;}
+.compliance{font-size:13.5px; line-height:1.7; color:var(--ink); background:#FFF0F0; border:3px solid #FFC9C9; border-radius:16px; padding:11px; margin:10px 0;}
+.compliance strong{color:#C2383C;}
+.ticket-box{margin:12px 0; padding:14px; border-radius:18px; text-align:center; background:linear-gradient(135deg,#FFF0C9,#FFE1E9); border:3px dashed #FF9F43;}
+.ticket-code{display:block; font-size:21px; font-weight:900; letter-spacing:1.5px; color:#C2385F; word-break:break-all; margin:7px 0; font-variant-numeric:tabular-nums;}
+.share-text{width:100%; min-height:76px; resize:none; font-family:inherit; font-size:13.5px; line-height:1.6; color:var(--ink); background:#FFF8EC; border:3px solid var(--line); border-radius:16px; padding:10px;}
+.best-line{font-size:14px; line-height:1.8; text-align:center; margin:6px 0;}
+/* 商店 */
+.shop-item{display:flex; align-items:center; gap:10px; padding:11px; margin:8px 0; border-radius:16px; background:#FFF8EC; border:3px solid var(--line);}
+.shop-item .ico{font-size:30px; width:44px; text-align:center;}
+.shop-item .info{flex:1; min-width:0;}
+.shop-item .info b{font-size:15px;}
+.shop-item .info div{font-size:13px; color:var(--ink-soft); line-height:1.5;}
+.shop-item .buy{flex:0 0 auto; padding:9px 12px; border-radius:13px; font-size:14px; font-weight:900; background:linear-gradient(180deg,#FFB35C,#FF8A4C); color:#3E2C20; border:2px solid #fff;}
+.shop-item .buy:disabled, .shop-item .buy.buy-off, .shop-item .buy[aria-disabled="true"]{opacity:.5; filter:grayscale(.35); cursor:not-allowed;}
+/* 广告层弹窗 */
+.ad-box{text-align:center; padding:12px; border-radius:20px; background:linear-gradient(160deg,#E8F3FF,#FFE9F1); border:3px solid #BBD9F2;}
+.ad-count{font-size:64px; font-weight:900; color:#3E2C20; line-height:1.1; font-variant-numeric:tabular-nums;}
+.ad-label{font-size:14px; line-height:1.7; color:var(--ink);}
+.ad-strip{margin:10px 0; padding:10px; border-radius:14px; background:#FFFDF8; border:2px dashed #C9DEF0; font-size:14px; line-height:1.6;}
+.interstitial{background:linear-gradient(160deg,#FFF1C9,#FFDCE8); text-align:center;}
+.interstitial .emoji{font-size:64px;}
+@keyframes shake{0%,100%{transform:translateX(0)} 20%{transform:translateX(-7px)} 40%{transform:translateX(7px)} 60%{transform:translateX(-5px)} 80%{transform:translateX(5px)}}
+@keyframes pulse{0%,100%{transform:translate(-50%,-50%) scale(1); opacity:1} 50%{transform:translate(-50%,-50%) scale(1.22); opacity:.75}}
+@keyframes blink{0%,100%{opacity:1} 50%{opacity:.55}}
+@keyframes pop{0%{transform:scale(.86); opacity:0} 70%{transform:scale(1.04)} 100%{transform:scale(1); opacity:1}}
+.pop{animation:pop .32s ease-out;}
+@media (min-aspect-ratio: 1/1){
+  .compare.col{flex-direction:row;}
+  .screen{padding-left:max(16px, env(safe-area-inset-left)); padding-right:max(16px, env(safe-area-inset-right));}
+}
+@media (min-width: 900px){ #app{width:min(100vw, 480px);} .screen{padding-top:20px; padding-bottom:20px;} }
+@media (max-height: 620px){
+  .screen{padding-top:8px; padding-bottom:8px;}
+  .disclaimer{font-size:13px; padding:7px 10px;} /* 矮屏/横屏仍 ≥13px，不弱化合规声明 */
+  .card{padding:12px; margin:6px 0;}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ==================== 开始页 ==================== -->
+  <section class="screen active" id="screen-start">
+    <div class="hero pop">
+      <div class="hero-cat">🐱🍳</div>
+      <div class="title-xl">猫猫美食找茬</div>
+      <div class="sub">3 关找不同 · 单局 1~2 分钟 · 打开即玩</div>
+      <div style="margin-top:8px">
+        <span class="pill hot" id="preset-tag">标准版</span>
+        <span class="pill">纯线上 IAA 原型</span>
+        <span class="pill" id="start-ad-count"></span>
+      </div>
+    </div>
+    <div class="economy" id="start-economy">🐟 猫粮 <b data-catfood>0</b> · 💡 提示卡 <b data-hintcard>0</b> · ⏱ 加时卡 <b data-timecard>0</b> · 🎁 盲盒 <b data-draws>0</b></div>
+    <div class="card">
+      <div class="title-lg" style="font-size:18px">怎么玩？</div>
+      <ul class="rule-list">
+        <li>对比上下（横屏/PC 左右）两张猫猫美食图，找出全部不同处。</li>
+        <li>提示卡：初始 2 张，通关 +1，模拟看激励视频 +1；用完可看广告再领 1 张。</li>
+        <li>猫粮：游戏内虚拟软货币，通关 / 盲盒 / 模拟广告获得，可在猫粮商店换道具。</li>
+        <li>三关全过解锁猫猫盲盒（6 档虚拟道具，概率完整公示）。</li>
+        <li>广告均为模拟弹窗，需主动点击、看完才发奖；关闭或跳过不发奖。</li>
+      </ul>
+      <details class="tip"><summary>技术说明 / 替换真实图片（点开）</summary>
+        单文件零外链，图片由内联 SVG 程序化生成。若把 imageA / imageB 换成外部图片地址，file:// 本地打开可能受相对路径、目录权限或跨域影响，建议同目录相对路径或静态托管。差异点为 0~1 相对坐标，判定完全基于 diffPoints，换图不用改逻辑。
+      </details>
+    </div>
+    <button class="btn btn-primary" data-action="start">开始挑战 🐾</button>
+    <div class="btn-row">
+      <button class="btn btn-ghost btn-sm" data-action="shop-open">🐟 猫粮商店</button>
+      <button class="btn btn-ghost btn-sm" data-action="prob-open">📊 概率公示</button>
+    </div>
+    <div class="best-line" id="start-best">最佳成绩：暂无</div>
+    <div class="disclaimer"><strong>合规声明：</strong>本游戏为纯线上互动娱乐与广告变现原型演示，奖品均为游戏内虚拟道具/猫粮/皮肤，不涉及现金提现、不诱导充值、不强制分享、不收集个人隐私。</div>
+  </section>
+
+  <!-- ==================== 游戏页 ==================== -->
+  <section class="screen" id="screen-game">
+    <div class="hud">
+      <div class="hud-top">
+        <div class="hud-level" id="hud-level">第 1 / 3 关</div>
+        <div class="hud-timer" id="hud-timer">35.0s</div>
+      </div>
+      <div class="hud-bar"><i id="hud-bar"></i></div>
+      <div class="hud-meta">
+        <div>✅ 已找到 <span class="found-num" id="hud-found">0 / 5</span></div>
+        <div class="progress-dots" id="hud-dots"></div>
+      </div>
+      <div class="economy economy-mini">🐟 猫粮 <b data-catfood>0</b> · 💡 提示卡 <b data-hintcard>0</b> · ⏱ 加时卡 <b data-timecard>0</b></div>
+    </div>
+    <div class="compare col" id="compare">
+      <div class="panel" data-variant="0"><span class="tag">图 A · 原图</span></div>
+      <div class="panel" data-variant="1"><span class="tag b">图 B · 找不同</span></div>
+    </div>
+    <div class="game-foot">
+      <button class="btn btn-ghost btn-sm" data-action="hint" id="btn-hint">💡 提示 (2)</button>
+      <button class="btn btn-ghost btn-sm" data-action="ad-stuck" id="btn-stuck">🎬 看广告 +15s</button>
+      <button class="btn btn-ghost btn-sm" data-action="restart">↻ 重开</button>
+    </div>
+  </section>
+
+  <!-- ==================== 通关页 ==================== -->
+  <section class="screen" id="screen-clear">
+    <div class="card pop" style="margin-top:16px">
+      <div class="emoji">🎉🐱🎂</div>
+      <div class="title-xl">三关全过！</div>
+      <div class="sub" id="clear-summary">恭喜找齐全部差异～</div>
+      <div class="economy">🐟 猫粮 <b data-catfood>0</b> · 💡 提示卡 <b data-hintcard>0</b> · 🎁 盲盒 <b data-draws>0</b></div>
+      <div class="best-line" id="clear-best"></div>
+    </div>
+    <div class="card">
+      <div class="title-lg" style="font-size:17px">📋 可复制分享文案</div>
+      <textarea class="share-text" id="share-text" readonly></textarea>
+      <button class="btn btn-ghost btn-sm" data-action="copy-share">📄 一键复制分享文案</button>
+      <div class="sub" style="font-size:12px">复制后可自行粘贴；本原型不调用任何分享接口、不强制分享。</div>
+    </div>
+    <button class="btn btn-pink" data-action="go-box">🎁 打开猫猫盲盒（含完整概率公示）</button>
+    <button class="btn btn-mint btn-sm" data-action="ad-double" id="btn-double">🎬 看广告领双倍通关猫粮</button>
+    <div class="btn-row">
+      <button class="btn btn-ghost btn-sm" data-action="shop-open">🐟 猫粮商店</button>
+      <button class="btn btn-ghost btn-sm" data-action="share-demo">🤝 模拟分享演示 +1 次盲盒</button>
+    </div>
+    <button class="btn btn-ghost btn-sm" data-action="play-again">↻ 再玩一次</button>
+    <div class="disclaimer"><strong>合规声明：</strong>本游戏为纯线上互动娱乐与广告变现原型演示，奖品均为游戏内虚拟道具/猫粮/皮肤，不涉及现金提现、不诱导充值、不强制分享、不收集个人隐私。</div>
+  </section>
+
+  <!-- ==================== 失败页 ==================== -->
+  <section class="screen" id="screen-fail">
+    <div class="card pop" style="margin-top:36px">
+      <div class="emoji">⏰🐱💤</div>
+      <div class="title-xl">时间到啦</div>
+      <div class="sub" id="fail-summary">差一点点就找齐了，再来一次吧！</div>
+      <div class="economy">🐟 猫粮 <b data-catfood>0</b> · 💡 提示卡 <b data-hintcard>0</b></div>
+      <div class="best-line" id="fail-best"></div>
+    </div>
+    <button class="btn btn-primary" data-action="restart">↻ 重新挑战</button>
+    <button class="btn btn-pink" data-action="ad-revive" id="btn-revive">🎬 模拟看广告复活 +10 秒并高亮 1 处提示</button>
+    <div class="sub" style="font-size:12.5px">演示广告：不加载真实 SDK / 外部内容，需主动点击并看完才发奖；每关限 1 次。</div>
+    <div class="disclaimer"><strong>合规声明：</strong>本游戏为纯线上互动娱乐与广告变现原型演示，奖品均为游戏内虚拟道具/猫粮/皮肤，不涉及现金提现、不诱导充值、不强制分享、不收集个人隐私。</div>
+  </section>
+
+</div>
+
+<!-- ==================== 猫粮商店 ==================== -->
+<div class="modal" id="modal-shop">
+  <div class="modal-card pop">
+    <h2>🐟 猫粮商店</h2>
+    <div class="economy">当前猫粮 <b data-catfood>0</b> · 💡 提示卡 <b data-hintcard>0</b> · ⏱ 加时卡 <b data-timecard>0</b></div>
+    <div id="shop-list"></div>
+    <div class="sub" style="font-size:13px">猫粮为游戏内虚拟软货币，不可提现、不可交易、不兑换现金；商品均为虚拟道具。</div>
+    <button class="modal-close" data-action="close-modal">关闭</button>
+  </div>
+</div>
+
+<!-- ==================== 概率公示弹窗 ==================== -->
+<div class="modal" id="modal-prob">
+  <div class="modal-card pop">
+    <h2>📊 猫猫盲盒 · 概率完整公示</h2>
+    <div class="prob-board">
+      <h3>全部奖项与中奖概率（常规字号常驻，不折叠）</h3>
+      <table class="prob-table"><thead><tr><th>奖项</th><th>说明</th><th style="text-align:right">概率</th></tr></thead><tbody id="prob-tbody"></tbody></table>
+    </div>
+    <div class="rule-box">
+      <b>🎯 盲盒与广告规则（演示）</b>
+      <ol>
+        <li>三关通关获得 1 次盲盒机会；模拟看广告 +1 次；模拟分享演示 +1 次（不强制真实分享）。</li>
+        <li>每次开启盲盒消耗 1 次机会，按上表概率用 <b>Math.random()×100</b> 做加权累计区间抽取，含 0.5% 小数档，不作整数化。</li>
+        <li>奖品全部为游戏内虚拟道具 / 猫粮，不设未中奖档；中奖记录保存在本机 localStorage。</li>
+        <li>演示奖品码仅为本机演示记录，不代表任何真实权益，不可提现、不可核销、不可交易。</li>
+        <li>概率与奖项集中在代码顶部 prizesConfig，启动时校验概率合计必须为 100%。</li>
+      </ol>
+    </div>
+    <div class="compliance"><strong>⚖️ 合规与免责：</strong>本游戏为纯线上互动娱乐与广告变现原型演示，奖品均为游戏内虚拟道具/猫粮/皮肤，不涉及现金提现、不诱导充值、不强制分享、不收集个人隐私。模拟广告不接真实 SDK、不加载外部内容。</div>
+    <button class="modal-close" data-action="close-modal">关闭</button>
+  </div>
+</div>
+
+<!-- ==================== 盲盒页 ==================== -->
+<div class="modal" id="modal-box">
+  <div class="modal-card pop">
+    <h2>🎁 猫猫盲盒</h2>
+    <div class="economy">🐟 猫粮 <b data-catfood>0</b> · 剩余盲盒 <b data-draws>0</b> 次</div>
+    <div class="sub" id="box-chances" style="font-size:14px">剩余盲盒机会：0 次</div>
+    <!-- 概率公示同屏常驻、≥14px、由 prizesConfig 遍历插值渲染 -->
+    <div class="prob-board">
+      <h3>📊 全部奖项与中奖概率（完整公示）</h3>
+      <table class="prob-table"><thead><tr><th>奖项</th><th>说明</th><th style="text-align:right">概率</th></tr></thead><tbody id="box-prob-tbody"></tbody></table>
+    </div>
+    <div class="rule-box"><b>🎯 抽奖规则</b><ol>
+      <li>通关 1 次 / 模拟看广告 +1 次 / 模拟分享演示 +1 次，每次开启消耗 1 次机会。</li>
+      <li>按公示概率用 Math.random()×100 加权累计抽取（含 0.5% 小数档），结果即时公示。</li>
+      <li>奖品均为游戏内虚拟道具 / 猫粮；生成可复制的演示奖品码，仅本机演示记录、不代表真实权益。</li>
+    </ol></div>
+    <button class="btn btn-pink" data-action="box-draw" id="btn-draw">🎲 开启盲盒（消耗 1 次）</button>
+    <button class="btn btn-mint btn-sm" data-action="ad-draw">🎬 看广告 +1 次盲盒机会</button>
+    <button class="btn btn-ghost btn-sm" data-action="share-demo">🤝 模拟分享演示 +1 次盲盒机会</button>
+    <button class="btn btn-ghost btn-sm" data-action="prob-open">📊 查看完整概率公示与规则</button>
+    <div class="compliance"><strong>⚖️ 合规与免责：</strong>纯线上互动娱乐与广告变现原型演示，奖品均为游戏内虚拟道具/猫粮/皮肤，不涉及现金提现、不诱导充值、不强制分享、不收集个人隐私。</div>
+    <button class="modal-close" data-action="close-modal">关闭</button>
+  </div>
+</div>
+
+<!-- ==================== 中奖结果 ==================== -->
+<div class="modal" id="modal-result">
+  <div class="modal-card pop">
+    <h2 id="result-title">🎉 打开成功</h2>
+    <div class="emoji" id="result-emoji">🎁</div>
+    <div class="sub" id="result-desc" style="font-size:15px"></div>
+    <div class="ticket-box">
+      <div style="font-size:13px; color:#A8744F">演示奖品码（仅本机演示记录，不代表真实权益）</div>
+      <span class="ticket-code" id="result-code">—</span>
+      <button class="btn btn-pink btn-sm" data-action="copy-code">📄 一键复制演示奖品码</button>
+    </div>
+    <div class="sub" id="result-hint" style="font-size:13px"></div>
+    <div class="compliance"><strong>合规与免责：</strong>奖品为游戏内虚拟道具/猫粮/皮肤，不涉及现金提现、不诱导充值、不强制分享、不收集个人隐私；演示奖品码无真实核销与提现能力。</div>
+    <button class="modal-close" data-action="close-modal">关闭</button>
+  </div>
+</div>
+
+<!-- ==================== 模拟激励视频广告 ==================== -->
+<div class="modal" id="modal-ad">
+  <div class="modal-card pop">
+    <h2>🎬 模拟激励视频广告</h2>
+    <div class="ad-box">
+      <div class="emoji">📺🐱</div>
+      <div class="ad-count" id="ad-count">3</div>
+      <div class="ad-label" id="ad-label">演示广告播放中…看完并「点击领取」后才发奖</div>
+      <div class="ad-strip" id="ad-strip">本弹窗为本机模拟，不接真实广告 SDK、不加载外部内容、不收集任何数据。</div>
+    </div>
+    <button class="btn btn-primary" data-action="ad-claim" id="btn-ad-claim" disabled>⏳ 请等待播放完成</button>
+    <button class="btn btn-ghost btn-sm" data-action="ad-close">✕ 关闭 / 跳过（不发放奖励）</button>
+    <div class="compliance"><strong>说明：</strong>广告必须由用户主动点击触发，不会自动弹出、不会误触；取消或关闭不发奖。</div>
+  </div>
+</div>
+
+<!-- ==================== 插屏（仅关卡结算 / 退出） ==================== -->
+<div class="modal" id="modal-interstitial">
+  <div class="modal-card pop interstitial">
+    <div class="emoji">🐱🍰</div>
+    <h2>演示插屏广告</h2>
+    <div class="sub" id="interstitial-label">关卡结算演示插屏，可随时跳过</div>
+    <div class="ad-strip">仅在关卡结算 / 退出时出现，不遮挡关键操作；不接真实 SDK、不加载外部内容。</div>
+    <button class="btn btn-ghost btn-sm" data-action="interstitial-skip" id="btn-inter-skip">跳过广告 (3)</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+"use strict";
+/* =========================================================================
+ * 《猫猫美食找茬》P0 单文件实现
+ * 分区：1 配置 / 2 状态 / 3 绘图 / 4 判定 / 5 广告适配层 / 6 经济 /
+ *       7 音效 / 8 存储 / 9 UI 渲染 / 10 初始化
+ * 事件绑定只做一次：document 一个 click 委托 + window 一个 resize；
+ * 计时器全局唯一（setInterval 100ms，由 state.phase / state.adUntil 控制）。
+ * ========================================================================= */
+
+/* ==========================================================================
+ * 1. 配置区 CONFIG —— 所有可调参数集中在此，后续替换只动这里
+ * ========================================================================== */
+
+/* 【单一开关】'standard' 标准版（默认） / 'easy' 轻松版；改下一行即整套切换 */
+const ACTIVE_PRESET = 'standard';
+const VIEW_W = 400, VIEW_H = 320;
+
+/* 差异元素规格简写：shape 图形 / color 填充色 / r 半径占 VIEW_W 的比例 */
+const S = (shape, color, r) => ({ shape, color, r: r || 0.072 });
+/* 差异点简写：x,y 为 0~1 相对坐标；label 短名；desc 差异说明；
+ * art.a = 图 A 的元素规格（null 表示没有），art.b = 图 B 的元素规格（null 表示没有）。
+ * 绘制与命中判定共用这一份数据 ⇒ 画出来的差异必然就是能点中的差异。 */
+const D = (x, y, label, desc, a, b) => ({ x, y, label, desc, art: { a, b } });
+
+/* --------------------------------------------------------------------------
+ * DIFF_BANK：3 关的「差异元素库」，位置分散、肉眼可见、无几像素位移类刁钻差异。
+ * 每套预设按需要数量 slice 前 N 项（轻松版难度更低，天然取更靠前的简单差异）。
+ * 差异类型覆盖：元素有无（null）、颜色明显变化、形状明显变化。
+ * ------------------------------------------------------------------------ */
+const DIFF_BANK = {
+  /* 第 1 关 · 新手引导关：只用「元素有无」+「明显颜色变化」，尺寸大且分散 */
+  L1: [
+    D(0.20, 0.23, '猫猫的小皇冠不见了', '图 A 猫猫头上有一顶金色小皇冠，图 B 没有了', S('crown', '#FFC93C', 0.082), null),
+    D(0.82, 0.20, '气球换了颜色', '右上角气球图 A 是明黄色，图 B 变成了玫红色', S('balloon', '#FFD54F', 0.080), S('balloon', '#FF5C8A', 0.080)),
+    D(0.24, 0.60, '盘子里的鱼不见了', '图 A 左侧盘子里有一条橙色小鱼，图 B 没有了', S('fish', '#FF9F43', 0.082), null),
+    D(0.76, 0.58, '桌角的小花不见了', '图 A 右侧桌角有一朵粉色小花，图 B 没有了', S('flower', '#FF8FB1', 0.082), null),
+    D(0.50, 0.85, '地上的樱桃不见了', '图 A 底部中间有两颗红樱桃，图 B 没有了', S('cherry', '#EF5350', 0.078), null)
+  ],
+  /* 第 2 关 · 加入形状明显变化 */
+  L2: [
+    D(0.15, 0.20, '左上灯笼不见了', '图 A 左上有红色小灯笼，图 B 没有了', S('circle', '#EF5350', 0.075), null),
+    D(0.85, 0.21, '星星换了颜色', '右上星星图 A 是金色，图 B 变成了天蓝色', S('star', '#FFC93C', 0.075), S('star', '#4FC3F7', 0.075)),
+    D(0.30, 0.44, '小杯子不见了', '图 A 中间偏左有一只奶茶杯，图 B 没有了', S('cup', '#FFF0D0', 0.075), null),
+    D(0.70, 0.43, '爱心变成星星', '图 A 是粉色爱心，图 B 变成了金色星星（形状变化）', S('heart', '#FF8FB1', 0.075), S('star', '#FFC93C', 0.075)),
+    D(0.19, 0.72, '小蘑菇不见了', '图 A 左下有红帽子蘑菇，图 B 没有了', S('mushroom', '#EF5350', 0.075), null),
+    D(0.78, 0.72, '甜甜圈换了颜色', '图 A 是粉色甜甜圈，图 B 变成了巧克力棕色', S('donut', '#FFA7C4', 0.075), S('donut', '#8D6E63', 0.075)),
+    D(0.50, 0.87, '绿叶不见了', '图 A 底部中间有一片薄荷叶，图 B 没有了', S('leaf', '#66BB6A', 0.070), null)
+  ],
+  /* 第 3 关 · 10 处，综合色变 / 形变 / 有无 */
+  L3: [
+    D(0.13, 0.18, '小太阳不见了', '图 A 左上有小太阳，图 B 没有了', S('sun', '#FFC93C', 0.070), null),
+    D(0.87, 0.18, '月牙换了颜色', '右上月牙图 A 是黄色，图 B 变成了紫色', S('moon', '#FFD54F', 0.070), S('moon', '#A98AF0', 0.070)),
+    D(0.34, 0.29, '樱桃不见了', '图 A 偏左上有红樱桃，图 B 没有了', S('cherry', '#EF5350', 0.068), null),
+    D(0.67, 0.29, '皇冠换了颜色', '图 A 皇冠是金色，图 B 变成了银蓝色', S('crown', '#FFC93C', 0.070), S('crown', '#90CAF9', 0.070)),
+    D(0.19, 0.50, '鸡蛋不见了', '图 A 左侧有一颗白鸡蛋，图 B 没有了', S('egg', '#FFF8E1', 0.070), null),
+    D(0.50, 0.48, '小花变成小鱼', '图 A 是粉色小花，图 B 变成了橙色小鱼（形状变化）', S('flower', '#FF8FB1', 0.072), S('fish', '#FF9F43', 0.072)),
+    D(0.81, 0.52, '小旗子不见了', '图 A 右侧有红色三角旗，图 B 没有了', S('flag', '#EF5350', 0.070), null),
+    D(0.25, 0.77, '杯子换了颜色', '图 A 杯子是奶白色，图 B 变成了薄荷绿', S('cup', '#FFF0D0', 0.070), S('cup', '#8FE3C4', 0.070)),
+    D(0.72, 0.77, '胡萝卜不见了', '图 A 右下有橙色胡萝卜，图 B 没有了', S('carrot', '#FF9F43', 0.070), null),
+    D(0.49, 0.88, '金色星星不见了', '图 A 底部中间有金色星星，图 B 没有了', S('star', '#FFC93C', 0.066), null)
+  ]
+};
+/* 按关卡取前 n 个差异点（绘图 + 判定共用返回值） */
+const pickDiffs = (bankKey, n) => DIFF_BANK[bankKey].slice(0, n);
+/* 从 diffPoints 派生差异说明文案，保证说明与判定点一一对应 */
+const describe = (pts) => pts.map((d, i) => (i + 1) + '. ' + d.label + '：' + d.desc);
+
+/* --------------------------------------------------------------------------
+ * PRESETS / levels：两套预设，同一时间只启用 ACTIVE_PRESET 指定的一套
+ * 字段：id / title / timeLimit / imageA / imageB / diffPoints /
+ *       diffDescriptions(差异说明) / wrongPenalty(点错扣时秒) /
+ *       hintCount(本关最多可消耗提示卡张数上限；实际可用 = min(hintCards, hintCount − usedThisLevel))
+ * allowHint(可选，=== false 时隐藏提示按钮)；hintCards 为全局库存，跨关跨局不重置。
+ * imageA/imageB 为空 ⇒ 内置程序化 SVG；填地址 ⇒ 直接展示图片，判定逻辑不变。
+ * ------------------------------------------------------------------------ */
+const PRESETS = {
+  standard: {
+    name: '标准版',
+    levels: [
+      { id:'L1', title:'猫猫煎鱼小摊', timeLimit:35, imageA:'', imageB:'',
+        diffPoints: pickDiffs('L1', 5), diffDescriptions: describe(pickDiffs('L1', 5)),
+        wrongPenalty:0, hintCount:2 },
+      { id:'L2', title:'夜市美食街', timeLimit:40, imageA:'', imageB:'',
+        diffPoints: pickDiffs('L2', 7), diffDescriptions: describe(pickDiffs('L2', 7)),
+        wrongPenalty:1, hintCount:2 },
+      { id:'L3', title:'猫猫烘焙厨房', timeLimit:45, imageA:'', imageB:'',
+        diffPoints: pickDiffs('L3', 10), diffDescriptions: describe(pickDiffs('L3', 10)),
+        wrongPenalty:2, hintCount:2 }
+    ]
+  },
+  easy: {
+    name: '轻松版',
+    /* 点错扣时与提示上限沿用标准版同关规则：0 / 1 / 2 秒，每关最多 2 张卡 */
+    levels: [
+      { id:'L1', title:'猫猫煎鱼小摊', timeLimit:30, imageA:'', imageB:'',
+        diffPoints: pickDiffs('L1', 4), diffDescriptions: describe(pickDiffs('L1', 4)),
+        wrongPenalty:0, hintCount:2 },
+      { id:'L2', title:'夜市美食街', timeLimit:35, imageA:'', imageB:'',
+        diffPoints: pickDiffs('L2', 6), diffDescriptions: describe(pickDiffs('L2', 6)),
+        wrongPenalty:1, hintCount:2 },
+      { id:'L3', title:'猫猫烘焙厨房', timeLimit:40, imageA:'', imageB:'',
+        diffPoints: pickDiffs('L3', 8), diffDescriptions: describe(pickDiffs('L3', 8)),
+        wrongPenalty:2, hintCount:2 }
+    ]
+  }
+};
+const levels = PRESETS[ACTIVE_PRESET].levels;
+
+/* --------------------------------------------------------------------------
+ * prizesConfig：猫猫盲盒 6 档虚拟道具，概率合计 100%（含 0.5% 小数档）
+ * 数值特性：50/25/15/7/2.5/0.5 均为 0.5 的整数倍，IEEE754 二进制可精确表示，
+ *           reduce 求和严格 === 100，不存在浮点误报；抽奖共用 Math.random()*100 加权累计区间。
+ * 概率公示由 prob 遍历派生（renderProbTable），全文无第二份硬编码数字。
+ * reward 为发放到经济系统的奖励对象；codePrefix 用于演示奖品码。
+ * ------------------------------------------------------------------------ */
+const prizesConfig = [
+  { name:'猫粮×10',          prob:50,   codePrefix:'FOOD',  desc:'游戏内猫粮 +10（虚拟软货币）',              reward:{ catfood:10 } },
+  { name:'提示卡×1',          prob:25,   codePrefix:'HINT',  desc:'提示卡 +1，可高亮 1 处未找到差异',           reward:{ hintCard:1 } },
+  { name:'加时卡×1',          prob:15,   codePrefix:'TIME',  desc:'加时卡 +1，配合卡点入口使用',                reward:{ timeCard:1 } },
+  { name:'猫猫表情·头像框',    prob:7,    codePrefix:'FRAME', desc:'虚拟头像框，仅本机演示外观',                  reward:{ frame:1 } },
+  { name:'猫猫皮肤碎片',       prob:2.5,  codePrefix:'SHARD', desc:'虚拟皮肤碎片，仅本机演示收集',                reward:{ shard:1 } },
+  { name:'神秘猫猫礼包',       prob:0.5,  codePrefix:'GIFT',  desc:'演示礼包：猫粮 +30、提示卡 +1、加时卡 +1',   reward:{ catfood:30, hintCard:1, timeCard:1 } }
+];
+const PRIZE_PROB_SUM = prizesConfig.reduce((s, p) => s + p.prob, 0);
+if (PRIZE_PROB_SUM !== 100) console.warn('[猫猫美食找茬] prizesConfig 概率合计应为 100%，当前为 ' + PRIZE_PROB_SUM + '%，请检查配置。');
+
+/* --------------------------------------------------------------------------
+ * shopConfig：猫粮商店至少 3 个口；价格 / 发放内容集中配置
+ * ------------------------------------------------------------------------ */
+const shopConfig = [
+  { id:'hint', icon:'💡', name:'提示卡 ×1',       cost:30,  desc:'用猫粮兑换 1 张提示卡，可高亮 1 处未找到差异', grant:{ hintCard:1 } },
+  { id:'time', icon:'⏱', name:'加时卡 ×1',       cost:50,  desc:'用猫粮兑换 1 张加时卡，配合卡点入口 +15 秒',   grant:{ timeCard:1 } },
+  { id:'skin', icon:'🎀', name:'猫猫头像框 / 皮肤', cost:200, desc:'虚拟外观道具，仅本机演示收集与展示',           grant:{ frame:1, skin:1 } }
+];
+
+/* --------------------------------------------------------------------------
+ * ECONOMY：初始值 / 发放量 / 时长常量集中配置（自行设定合理数值）
+ * ------------------------------------------------------------------------ */
+const CONFIG = {
+  tickMs:100, transitionMs:900, pulseMs:2600, toastMs:1400,
+  reviveSeconds:10, stuckSeconds:15,
+  adSeconds:3, interstitialSeconds:3,
+  initialCatFood:60, initialHintCard:2,
+  clearCatFood:40, clearHintCard:1, doubleCatFood:40,
+  adThankFood:5,        // 每次激励广告完成后的统一「观看感谢粮」（唯一无条件猫粮广告来源）
+  storageKey:'catfood_p0_iaa_v1'
+};
+
+/* ==========================================================================
+ * 2. 状态 STATE —— 全局唯一可变运行时状态（经济数据一律落在存储，不在此处镜像）
+ * ========================================================================== */
+const state = {
+  phase:'start',          // start | playing | transition | clear | fail
+  levelIndex:0, timeLeft:0, lastTick:0, elapsed:0, wrongCount:0,
+  reviveUsed:false,       // 每关复活上限
+  usedThisLevel:0,        // 本关已消耗提示卡张数（进关重置；与全局 hintCards 库存分离）
+  stuckUsed:false,        // 每关卡点加时上限
+  doubleUsed:false,       // 本次通关双倍猫粮上限
+  hintAdUsed:false,       // 本关「看广告领提示卡」点位上限（startLevel 重置）
+  shopBusy:false,         // 商店购买 busy 锁，防连点重复扣粮
+  found:new Set(), pulse:null,
+  lastPrize:null, lastCode:'',
+  pendingAd:null,         // { callback, label } 广告完成后的发奖回调
+  adUntil:0, adReady:false,
+  interstitialUntil:0, interstitialAfter:null, interstitialUsed:false  // 插屏每轮至多 1 次
+};
+let timerId = null, toastTimer = null;
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const fmt = s => Math.max(0, s).toFixed(1) + 's';
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+/* ==========================================================================
+ * 3. 绘图 DRAW —— 内联 SVG 程序化生成；绘图 / 判定 / 高亮圈共用 diffPoints
+ * ========================================================================== */
+const SHAPES = {
+  fish: c => `<ellipse cx="-3" cy="0" rx="15" ry="10" fill="${c}" stroke="#6B4B3A" stroke-width="2"/><path d="M11 0 L23 -10 L23 10 Z" fill="${c}" stroke="#6B4B3A" stroke-width="2" stroke-linejoin="round"/><circle cx="-8" cy="-3" r="2.2" fill="#6B4B3A"/><path d="M-2 6 Q2 9 6 6" fill="none" stroke="#6B4B3A" stroke-width="1.6" stroke-linecap="round"/>`,
+  star: c => `<path d="M0 -23 L6.5 -7.5 L22 -7 L10 4 L14 20 L0 11 L-14 20 L-10 4 L-22 -7 L-6.5 -7.5 Z" fill="${c}" stroke="#6B4B3A" stroke-width="2.2" stroke-linejoin="round"/><circle cx="-3" cy="-3" r="1.8" fill="#fff" opacity=".8"/>`,
+  heart: c => `<path d="M0 20 C-22 6 -23 -10 -12 -16 C-5 -20 0 -14 0 -10 C0 -14 5 -20 12 -16 C23 -10 22 6 0 20 Z" fill="${c}" stroke="#6B4B3A" stroke-width="2.2" stroke-linejoin="round"/><ellipse cx="-8" cy="-8" rx="4" ry="2.5" fill="#fff" opacity=".6" transform="rotate(-30 -8 -8)"/>`,
+  cherry: c => `<path d="M-2 -8 Q-4 -19 4 -22 M2 -8 Q6 -18 12 -19" fill="none" stroke="#5E8C5A" stroke-width="2.4" stroke-linecap="round"/><circle cx="-9" cy="6" r="10" fill="${c}" stroke="#6B4B3A" stroke-width="2"/><circle cx="10" cy="8" r="9.5" fill="${c}" stroke="#6B4B3A" stroke-width="2"/><circle cx="-12" cy="2" r="2.6" fill="#fff" opacity=".75"/>`,
+  mushroom: c => `<path d="M-20 0 A20 16 0 0 1 20 0 Z" fill="${c}" stroke="#6B4B3A" stroke-width="2.2"/><rect x="-8" y="0" width="16" height="18" rx="6" fill="#FFF3E0" stroke="#6B4B3A" stroke-width="2"/><circle cx="-8" cy="-8" r="3.4" fill="#fff" opacity=".85"/><circle cx="6" cy="-11" r="4" fill="#fff" opacity=".85"/>`,
+  egg: c => `<ellipse cx="0" cy="2" rx="14" ry="19" fill="${c}" stroke="#6B4B3A" stroke-width="2.2"/><ellipse cx="-5" cy="-6" rx="4" ry="6" fill="#fff" opacity=".8" transform="rotate(-25 -5 -6)"/>`,
+  leaf: c => `<path d="M-20 14 C-18 -8 2 -22 21 -18 C20 2 6 18 -20 14 Z" fill="${c}" stroke="#4E7A45" stroke-width="2.2" stroke-linejoin="round"/><path d="M-17 12 Q2 -2 18 -15" fill="none" stroke="#38703C" stroke-width="2" stroke-linecap="round"/>`,
+  balloon: c => `<ellipse cx="0" cy="-4" rx="15" ry="18" fill="${c}" stroke="#6B4B3A" stroke-width="2.2"/><path d="M-4 13 L0 19 L4 13 Z" fill="${c}" stroke="#6B4B3A" stroke-width="1.8"/><path d="M0 19 Q6 26 1 32" fill="none" stroke="#6B4B3A" stroke-width="1.7"/><ellipse cx="-6" cy="-10" rx="4" ry="6" fill="#fff" opacity=".6" transform="rotate(-25 -6 -10)"/>`,
+  cup: c => `<path d="M-13 -9 L13 -9 L10 20 L-10 20 Z" fill="${c}" stroke="#6B4B3A" stroke-width="2.2" stroke-linejoin="round"/><rect x="-15" y="-13" width="30" height="6" rx="3" fill="#FF9F43" stroke="#6B4B3A" stroke-width="2"/><path d="M13 -4 Q22 -3 20 6 Q19 11 11 10" fill="none" stroke="#6B4B3A" stroke-width="2.2"/><path d="M-4 -19 Q0 -24 3 -19" fill="none" stroke="#C9A98C" stroke-width="1.8" stroke-linecap="round"/>`,
+  circle: c => `<circle cx="0" cy="0" r="19" fill="${c}" stroke="#6B4B3A" stroke-width="2.2"/><circle cx="-6" cy="-7" r="5" fill="#fff" opacity=".55"/><path d="M0 -19 L0 19" stroke="#6B4B3A" stroke-width="1.4" opacity=".45"/>`,
+  bowl: c => `<path d="M-21 -3 A21 16 0 0 0 21 -3 Z" fill="${c}" stroke="#6B4B3A" stroke-width="2.2"/><rect x="-23" y="-6" width="46" height="5" rx="2.5" fill="#FFB74D" stroke="#6B4B3A" stroke-width="1.8"/>`,
+  flag: c => `<path d="M-9 -21 L-9 21" stroke="#6B4B3A" stroke-width="3" stroke-linecap="round"/><path d="M-7 -19 L20 -12 L-7 -4 Z" fill="${c}" stroke="#6B4B3A" stroke-width="2" stroke-linejoin="round"/>`,
+  flower: c => `<g fill="${c}" stroke="#6B4B3A" stroke-width="1.8"><circle cx="0" cy="-12" r="8"/><circle cx="11" cy="-4" r="8"/><circle cx="7" cy="10" r="8"/><circle cx="-7" cy="10" r="8"/><circle cx="-11" cy="-4" r="8"/></g><circle cx="0" cy="0" r="6" fill="#FFD05B" stroke="#6B4B3A" stroke-width="1.8"/>`,
+  crown: c => `<path d="M-19 10 L-21 -14 L-8 -4 L0 -19 L8 -4 L21 -14 L19 10 Z" fill="${c}" stroke="#6B4B3A" stroke-width="2.2" stroke-linejoin="round"/><rect x="-19" y="10" width="38" height="6" rx="2" fill="${c}" stroke="#6B4B3A" stroke-width="2"/><circle cx="0" cy="2" r="3.2" fill="#FF6F91"/>`,
+  donut: c => `<circle cx="0" cy="0" r="19" fill="${c}" stroke="#6B4B3A" stroke-width="2.2"/><circle cx="0" cy="0" r="7" fill="#FFFDF8" stroke="#6B4B3A" stroke-width="2"/><g stroke="#FFD05B" stroke-width="2.6" stroke-linecap="round"><path d="M-12 -8 l3 -2"/><path d="M7 -11 l3 2"/><path d="M12 5 l-2 3"/><path d="M-8 11 l-3 -2"/></g>`,
+  carrot: c => `<path d="M-11 -8 L11 -8 L0 20 Z" fill="${c}" stroke="#6B4B3A" stroke-width="2.2" stroke-linejoin="round"/><path d="M-7 -6 l-3 -4 M-2 -8 l-1 -12 M3 -8 l4 -11 M8 -6 l5 -4" fill="none" stroke="#66BB6A" stroke-width="3.4" stroke-linecap="round"/>`,
+  moon: c => `<path d="M6 -20 A20 20 0 1 0 6 20 A16 16 0 1 1 6 -20 Z" fill="${c}" stroke="#6B4B3A" stroke-width="2.2" stroke-linejoin="round"/>`,
+  sun: c => `<g stroke="${c}" stroke-width="3.4" stroke-linecap="round"><path d="M0 -22 L0 -16 M0 16 L0 22 M-22 0 L-16 0 M16 0 L22 0 M-16 -16 L-12 -12 M12 12 L16 16 M-16 16 L-12 12 M12 -12 L16 -16"/></g><circle cx="0" cy="0" r="12" fill="${c}" stroke="#6B4B3A" stroke-width="2"/><circle cx="-4" cy="-4" r="3" fill="#fff" opacity=".6"/>`
+};
+/* 把一个元素规格渲染为 SVG 片段：位置严格由 diffPoints 的 0~1 坐标换算 */
+function shapeSvg(spec, cx, cy) {
+  if (!spec) return '';                         // null ⇒ 该图没有此元素
+  const fn = SHAPES[spec.shape] || SHAPES.circle;
+  const R = (spec.r || 0.072) * VIEW_W;        // 半径（viewBox 单位）
+  const k = (R / 24).toFixed(3);
+  return `<g transform="translate(${cx.toFixed(1)},${cy.toFixed(1)}) scale(${k})">${fn(spec.color || '#FFB74D')}</g>`;
+}
+
+/* 3 组基底场景（不含差异元素）。参数 u 为 'a' / 'b'，用于给 defs 的 id 加后缀，
+ * 避免同一文档内 A、B 两份 SVG 的渐变 id 冲突。 */
+const BASE_SCENES = [
+  /* ---- 场景 0：猫猫煎鱼小摊（新手引导关）---- */
+  u => `
+  <defs>
+    <linearGradient id="sky0${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF3C4"/><stop offset="1" stop-color="#FFDEC0"/></linearGradient>
+    <linearGradient id="tab0${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD9A0"/><stop offset="1" stop-color="#F0B477"/></linearGradient>
+  </defs>
+  <rect width="400" height="320" fill="url(#sky0${u})"/>
+  <g fill="#FFFFFF" opacity=".82"><ellipse cx="70" cy="46" rx="30" ry="13"/><ellipse cx="96" cy="42" rx="22" ry="15"/><ellipse cx="320" cy="66" rx="28" ry="12"/><ellipse cx="342" cy="62" rx="19" ry="13"/></g>
+  <circle cx="342" cy="42" r="21" fill="#FFE9A8" opacity=".9"/>
+  <!-- 遮阳棚 -->
+  <path d="M36 96 Q200 68 364 96 L364 116 Q200 92 36 116 Z" fill="#FF8A65" stroke="#6B4B3A" stroke-width="3"/>
+  <g fill="#FFF3E0"><path d="M76 105 L100 101 L100 119 L76 122 Z"/><path d="M156 96 L180 94 L180 112 L156 114 Z"/><path d="M236 95 L260 97 L260 114 L236 112 Z"/><path d="M316 102 L340 106 L340 120 L316 117 Z"/></g>
+  <rect x="48" y="116" width="8" height="92" fill="#C89B6E"/><rect x="344" y="116" width="8" height="92" fill="#C89B6E"/>
+  <!-- 招牌 -->
+  <rect x="128" y="34" width="144" height="42" rx="14" fill="#FFF8EC" stroke="#6B4B3A" stroke-width="3"/>
+  <text x="200" y="62" text-anchor="middle" font-size="22" font-weight="900" fill="#D97742" font-family="sans-serif">猫猫美食</text>
+  <!-- 桌面 / 地面 -->
+  <rect y="208" width="400" height="112" fill="url(#tab0${u})"/>
+  <rect y="204" width="400" height="12" rx="6" fill="#E09A5F" stroke="#6B4B3A" stroke-width="2.5"/>
+  <g stroke="#D69B66" stroke-width="2" opacity=".7"><path d="M0 258 H400 M0 292 H400"/></g>
+  <!-- 猫猫（居中偏左）-->
+  <g>
+    <ellipse cx="168" cy="196" rx="46" ry="42" fill="#FFF0D2" stroke="#6B4B3A" stroke-width="3"/>
+    <path d="M130 166 L124 132 L154 152 Z" fill="#FFF0D2" stroke="#6B4B3A" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M206 166 L212 132 L182 152 Z" fill="#FFF0D2" stroke="#6B4B3A" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M132 158 L130 141 L145 152 Z" fill="#FFB3C1"/><path d="M204 158 L206 141 L191 152 Z" fill="#FFB3C1"/>
+    <circle cx="152" cy="178" r="4.5" fill="#6B4B3A"/><circle cx="186" cy="178" r="4.5" fill="#6B4B3A"/>
+    <ellipse cx="140" cy="190" rx="8" ry="5" fill="#FFB3C1" opacity=".8"/><ellipse cx="198" cy="190" rx="8" ry="5" fill="#FFB3C1" opacity=".8"/>
+    <path d="M164 190 Q169 197 174 190" fill="none" stroke="#6B4B3A" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M162 196 L156 202 M176 196 L182 202" stroke="#C9A98C" stroke-width="1.6"/>
+    <path d="M138 220 Q168 210 198 220 L204 258 L132 258 Z" fill="#8FE3C4" stroke="#6B4B3A" stroke-width="3"/>
+    <rect x="160" y="226" width="16" height="16" rx="4" fill="#FFF8EC" opacity=".85"/>
+  </g>
+  <!-- 平底锅与盘 -->
+  <ellipse cx="286" cy="180" rx="52" ry="18" fill="#6B4B3A" opacity=".18"/>
+  <ellipse cx="286" cy="174" rx="48" ry="17" fill="#5E5A57" stroke="#6B4B3A" stroke-width="3"/>
+  <rect x="330" y="170" width="42" height="9" rx="4" fill="#8D6E63" stroke="#6B4B3A" stroke-width="2.5"/>
+  <ellipse cx="70" cy="256" rx="42" ry="15" fill="#FFF8EC" stroke="#6B4B3A" stroke-width="3"/>
+  <ellipse cx="318" cy="270" rx="40" ry="14" fill="#FFF8EC" stroke="#6B4B3A" stroke-width="3"/>
+  <g fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity=".8"><path d="M270 142 q8 -12 0 -22"/><path d="M292 140 q8 -12 0 -22"/></g>
+  `,
+
+  /* ---- 场景 1：夜市美食街 ---- */
+  u => `
+  <defs>
+    <linearGradient id="sky1${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE3EC"/><stop offset="0.55" stop-color="#FFF0DC"/><stop offset="1" stop-color="#FFD9B8"/></linearGradient>
+  </defs>
+  <rect width="400" height="320" fill="url(#sky1${u})"/>
+  <circle cx="60" cy="52" r="26" fill="#FFF6C9" opacity=".9"/>
+  <g fill="#FFF" opacity=".75"><ellipse cx="300" cy="44" rx="34" ry="12"/><ellipse cx="326" cy="40" rx="22" ry="14"/></g>
+  <!-- 灯笼串 -->
+  <path d="M0 28 Q200 52 400 28" fill="none" stroke="#B98B6A" stroke-width="2.5"/>
+  <g fill="#FF8A65" stroke="#6B4B3A" stroke-width="2"><ellipse cx="60" cy="44" rx="11" ry="14"/><ellipse cx="140" cy="50" rx="11" ry="14"/><ellipse cx="220" cy="50" rx="11" ry="14"/><ellipse cx="300" cy="46" rx="11" ry="14"/><ellipse cx="370" cy="38" rx="11" ry="14"/></g>
+  <!-- 三个摊位 -->
+  <g stroke="#6B4B3A" stroke-width="3" stroke-linejoin="round">
+    <rect x="14" y="112" width="116" height="94" rx="10" fill="#FFD9A0"/>
+    <rect x="142" y="96" width="116" height="110" rx="10" fill="#FFE9C4"/>
+    <rect x="270" y="112" width="116" height="94" rx="10" fill="#C9EFDF"/>
+  </g>
+  <g fill="#FF8A65" stroke="#6B4B3A" stroke-width="2.5"><path d="M8 112 h128 l-10 -22 H18 Z"/><path d="M136 96 h128 l-10 -22 H146 Z"/></g>
+  <path d="M264 112 h128 l-10 -22 H274 Z" fill="#8FE3C4" stroke="#6B4B3A" stroke-width="2.5"/>
+  <g fill="#6B4B3A" opacity=".8" font-family="sans-serif" font-size="13" font-weight="900">
+    <text x="72" y="166" text-anchor="middle">烤鱼</text><text x="200" y="152" text-anchor="middle">甜品</text><text x="328" y="166" text-anchor="middle">茶饮</text>
+  </g>
+  <!-- 中间猫猫厨师 -->
+  <g>
+    <ellipse cx="200" cy="196" rx="38" ry="34" fill="#FFF3DC" stroke="#6B4B3A" stroke-width="3"/>
+    <path d="M168 176 L162 148 L188 164 Z" fill="#FFF3DC" stroke="#6B4B3A" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M232 176 L238 148 L212 164 Z" fill="#FFF3DC" stroke="#6B4B3A" stroke-width="3" stroke-linejoin="round"/>
+    <ellipse cx="200" cy="150" rx="34" ry="12" fill="#FFFDF8" stroke="#6B4B3A" stroke-width="3"/>
+    <path d="M176 148 q24 -34 48 0" fill="#FFFDF8" stroke="#6B4B3A" stroke-width="3"/>
+    <circle cx="187" cy="194" r="4" fill="#6B4B3A"/><circle cx="213" cy="194" r="4" fill="#6B4B3A"/>
+    <ellipse cx="177" cy="204" rx="7" ry="4" fill="#FFB3C1"/><ellipse cx="223" cy="204" rx="7" ry="4" fill="#FFB3C1"/>
+    <path d="M195 204 q5 6 10 0" fill="none" stroke="#6B4B3A" stroke-width="2.2" stroke-linecap="round"/>
+  </g>
+  <!-- 街道 -->
+  <rect y="206" width="400" height="114" fill="#F3C79B"/>
+  <rect y="206" width="400" height="9" fill="#DEA977"/>
+  <g stroke="#E3B588" stroke-width="2.5" opacity=".8"><path d="M0 250 H400 M0 288 H400 M100 214 L70 320 M300 214 L330 320"/></g>
+  <g fill="#FFF8EC" stroke="#6B4B3A" stroke-width="2.5"><rect x="24" y="212" width="42" height="22" rx="6"/><rect x="336" y="212" width="42" height="22" rx="6"/></g>
+  `,
+
+  /* ---- 场景 2：猫猫烘焙厨房 ---- */
+  u => `
+  <defs>
+    <linearGradient id="sky2${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E4F8EE"/><stop offset="1" stop-color="#FFF1DC"/></linearGradient>
+  </defs>
+  <rect width="400" height="320" fill="url(#sky2${u})"/>
+  <!-- 窗户 -->
+  <rect x="22" y="24" width="104" height="86" rx="14" fill="#CDEFF7" stroke="#6B4B3A" stroke-width="3"/>
+  <path d="M74 24 V110 M22 67 H126" stroke="#6B4B3A" stroke-width="2.5"/>
+  <circle cx="100" cy="46" r="12" fill="#FFF6C9"/>
+  <g fill="#FFF" opacity=".85"><ellipse cx="52" cy="88" rx="20" ry="8"/><ellipse cx="68" cy="84" rx="14" ry="9"/></g>
+  <!-- 架子 -->
+  <rect x="266" y="30" width="118" height="9" rx="4" fill="#D9A874" stroke="#6B4B3A" stroke-width="2.5"/>
+  <rect x="266" y="86" width="118" height="9" rx="4" fill="#D9A874" stroke="#6B4B3A" stroke-width="2.5"/>
+  <g stroke="#6B4B3A" stroke-width="2.5">
+    <rect x="278" y="8" width="26" height="22" rx="5" fill="#FFB74D"/><rect x="312" y="10" width="24" height="20" rx="5" fill="#FF8FB1"/><rect x="344" y="6" width="26" height="24" rx="5" fill="#8FE3C4"/>
+    <rect x="280" y="62" width="28" height="24" rx="5" fill="#FFF0D0"/><rect x="318" y="64" width="24" height="22" rx="5" fill="#A98AF0"/><rect x="348" y="60" width="24" height="26" rx="5" fill="#FFD05B"/>
+  </g>
+  <!-- 台面 -->
+  <rect y="212" width="400" height="108" fill="#F6D3A8"/>
+  <rect y="208" width="400" height="12" rx="6" fill="#E0AC75" stroke="#6B4B3A" stroke-width="2.5"/>
+  <g stroke="#E6BB8D" stroke-width="2" opacity=".8"><path d="M0 262 H400 M0 296 H400"/></g>
+  <!-- 烤箱 -->
+  <rect x="18" y="130" width="98" height="78" rx="12" fill="#FFD9A0" stroke="#6B4B3A" stroke-width="3"/>
+  <rect x="28" y="146" width="78" height="46" rx="8" fill="#8D6E63" stroke="#6B4B3A" stroke-width="2.5"/>
+  <rect x="34" y="152" width="66" height="34" rx="6" fill="#FFE9B8"/>
+  <circle cx="98" cy="138" r="4" fill="#FF6F91"/>
+  <!-- 猫猫烘焙师 -->
+  <g>
+    <ellipse cx="210" cy="180" rx="44" ry="40" fill="#FFF3DC" stroke="#6B4B3A" stroke-width="3"/>
+    <path d="M174 158 L166 128 L194 146 Z" fill="#FFF3DC" stroke="#6B4B3A" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M246 158 L254 128 L226 146 Z" fill="#FFF3DC" stroke="#6B4B3A" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M172 140 q38 -40 76 0" fill="#FFFDF8" stroke="#6B4B3A" stroke-width="3"/>
+    <ellipse cx="210" cy="140" rx="42" ry="10" fill="#FFFDF8" stroke="#6B4B3A" stroke-width="3"/>
+    <circle cx="195" cy="178" r="4.5" fill="#6B4B3A"/><circle cx="227" cy="178" r="4.5" fill="#6B4B3A"/>
+    <ellipse cx="184" cy="190" rx="8" ry="5" fill="#FFB3C1"/><ellipse cx="238" cy="190" rx="8" ry="5" fill="#FFB3C1"/>
+    <path d="M205 190 q6 7 12 0" fill="none" stroke="#6B4B3A" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M176 212 q34 -12 68 0 l6 46 h-80 Z" fill="#FFB3C1" stroke="#6B4B3A" stroke-width="3"/>
+  </g>
+  <!-- 蛋糕 -->
+  <ellipse cx="326" cy="224" rx="48" ry="14" fill="#FFF8EC" stroke="#6B4B3A" stroke-width="3"/>
+  <path d="M292 224 v-30 q34 -12 68 0 v30 Z" fill="#FFD9E5" stroke="#6B4B3A" stroke-width="3"/>
+  <path d="M292 200 q34 12 68 0" fill="none" stroke="#FFFDF8" stroke-width="5"/>
+  <circle cx="326" cy="184" r="9" fill="#EF5350" stroke="#6B4B3A" stroke-width="2"/>
+  <g fill="none" stroke="#FFF" stroke-width="3" stroke-linecap="round" opacity=".9"><path d="M300 178 q7 -10 0 -18"/><path d="M352 178 q7 -10 0 -18"/></g>
+  `
+];
+
+/* 生成完整 SVG 字符串：基底 + 按 diffPoints 的 art 绘制该图独有的差异元素 */
+function buildSceneSvg(level, variant, uid) {
+  const baseFn = BASE_SCENES[clamp(state.levelIndex, 0, BASE_SCENES.length - 1)];
+  let inner = baseFn(uid);
+  /* 关键：绘制差异与命中判定共用 level.diffPoints，位置由 x/y 换算，天然一致 */
+  level.diffPoints.forEach(d => {
+    const spec = variant === 0 ? d.art.a : d.art.b;
+    if (spec) inner += shapeSvg(spec, d.x * VIEW_W, d.y * VIEW_H);
+  });
+  /* 内联 SVG 由 HTML 解析器自动归入 SVG 命名空间，无需 xmlns（避免任何外链 URL 字样） */
+  return `<svg class="scene-svg" viewBox="0 0 ${VIEW_W} ${VIEW_H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(level.title + (variant ? ' 图B' : ' 图A'))}">${inner}</svg>`;
+}
+
+/* drawScene：把 A / B 图绘制进 panel。
+ * level.imageA / imageB 有地址 ⇒ 用 <img> 展示（object-fit:contain），逻辑不变；
+ * 否则 ⇒ 用上面的程序化 SVG。stage 为高亮圈层，位置由 syncStages 同步。 */
+function drawScene(level, variant, panel) {
+  const url = variant === 0 ? level.imageA : level.imageB;
+  const tag = panel.querySelector('.tag');
+  const media = (url && typeof url === 'string' && url.trim())
+    ? `<img class="scene-img" src="${esc(url.trim())}" alt="${esc(level.title + (variant ? ' 图B' : ' 图A'))}" draggable="false">`
+    : buildSceneSvg(level, variant, variant === 0 ? 'a' : 'b');
+  panel.innerHTML = (tag ? tag.outerHTML : '') + media + '<div class="stage"><div class="marks"></div></div>';
+}
+
+/* 计算「图片实际内容矩形」（屏幕坐标）。
+ * SVG 用 preserveAspectRatio=meet / img 用 object-fit:contain，都可能留白；
+ * 因此按 contain 规则换算出真实显示区域，再用于点击命中和圈层定位。 */
+function getImageRect(panel) {
+  const media = panel.querySelector('.scene-svg, .scene-img');
+  const r = media ? media.getBoundingClientRect() : panel.getBoundingClientRect();
+  let vw = VIEW_W, vh = VIEW_H;
+  if (media && media.classList.contains('scene-img') && media.naturalWidth && media.naturalHeight) {
+    vw = media.naturalWidth; vh = media.naturalHeight;  // 真实图片按原始比例换算
+  }
+  const scale = Math.min(r.width / vw, r.height / vh) || 0;
+  const dw = vw * scale, dh = vh * scale;
+  return { left: r.left + (r.width - dw) / 2, top: r.top + (r.height - dh) / 2, width: dw, height: dh };
+}
+
+/* 把高亮层 .stage 对齐到图片内容矩形（相对 panel 的 px 偏移） */
+function syncStages() {
+  document.querySelectorAll('.panel').forEach(panel => {
+    const stage = panel.querySelector('.stage');
+    if (!stage) return;
+    const ir = getImageRect(panel);
+    if (ir.width <= 0 || ir.height <= 0) return;
+    /* absolute 定位原点在 panel 的 padding box（border 内侧），
+     * 先归零再读取该原点，可自动消除 border / padding 带来的偏移，圈与判定严格对齐。 */
+    stage.style.left = '0px';
+    stage.style.top = '0px';
+    const origin = stage.getBoundingClientRect();
+    stage.style.left = (ir.left - origin.left) + 'px';
+    stage.style.top = (ir.top - origin.top) + 'px';
+    stage.style.width = ir.width + 'px';
+    stage.style.height = ir.height + 'px';
+  });
+}
+
+/* ==========================================================================
+ * 4. 判定 JUDGE —— 命中完全基于 diffPoints 的 0~1 相对坐标
+ * ========================================================================== */
+/* 半径 = clamp(displayWidth*0.045,18,48)，与 CSS 圈直径 clamp(36px,9%,96px) 同坐标系 */
+function handlePanelClick(e, panel) {
+  if (state.phase !== 'playing') return;
+  const level = levels[state.levelIndex];
+  const ir = getImageRect(panel);
+  if (ir.width <= 0 || ir.height <= 0) return;
+  const rx = (e.clientX - ir.left) / ir.width;
+  const ry = (e.clientY - ir.top) / ir.height;
+  if (rx < 0 || rx > 1 || ry < 0 || ry > 1) return;   // 点在留白区忽略
+  const radius = clamp(ir.width * 0.045, 18, 48);
+  let hit = -1, best = Infinity, onMark = false;
+  level.diffPoints.forEach((d, i) => {
+    const dx = (rx - d.x) * ir.width, dy = (ry - d.y) * ir.height;
+    const dist = Math.hypot(dx, dy);
+    if (dist > radius) return;
+    if (state.found.has(i)) { onMark = true; return; }  // 防重复计入
+    if (dist < best) { best = dist; hit = i; }
+  });
+  if (hit >= 0) onFound(hit);
+  else if (onMark) return;   // 点在已找到的圈上：不重复计入也不误判点错
+  else onWrong(level);
+}
+function onFound(index) {
+  const level = levels[state.levelIndex];
+  state.found.add(index); state.pulse = null;
+  playSfx('correct'); renderMarks(); renderHud();
+  showToast('找到啦！' + level.diffPoints[index].label, true);
+  if (state.found.size >= level.diffPoints.length) onLevelClear();
+}
+function onWrong(level) {
+  state.wrongCount += 1; playSfx('wrong');
+  const penalty = level.wrongPenalty || 0;
+  if (penalty > 0) state.timeLeft = Math.max(0, state.timeLeft - penalty);
+  document.querySelectorAll('.panel').forEach(p => { p.classList.remove('shake'); void p.offsetWidth; p.classList.add('shake'); });
+  showToast(penalty > 0 ? ('哎呀点错啦！-' + penalty + ' 秒 ⏳') : '哎呀点错啦！再仔细看看～', false);
+  renderHud();
+  if (state.timeLeft <= 0) onFail();
+}
+/* 找齐本关：关卡结算触发可跳过的演示插屏 */
+function onLevelClear() {
+  state.phase = 'transition';
+  playSfx('clear');
+  showToast('🎉 本关找齐！' + levels[state.levelIndex].diffPoints.length + ' 处差异', true);
+  const next = () => {
+    if (state.levelIndex + 1 < levels.length) startLevel(state.levelIndex + 1);
+    else onClearAll();
+  };
+  /* 插屏每轮至多 1 次：仅在关卡结算 / 退出出现，可跳过、不遮挡关键操作 */
+  if (state.interstitialUsed) { next(); return; }
+  state.interstitialUsed = true;
+  showInterstitial(next, '关卡结算演示插屏，可随时跳过');
+}
+function onFail() {
+  if (state.phase !== 'playing') return;
+  state.phase = 'fail'; state.timeLeft = 0; playSfx('wrong');
+  $('fail-summary').textContent =
+    '第 ' + (state.levelIndex + 1) + ' 关还差 ' + (levels[state.levelIndex].diffPoints.length - state.found.size) +
+    ' 处差异，本次点错 ' + state.wrongCount + ' 次' +
+    (state.reviveUsed ? '，本关复活机会已用完（每关限 1 次），重新挑战再来吧！' : '，可看演示广告复活 +10 秒（每关限 1 次）！');
+  $('fail-best').innerHTML = bestLineHtml();
+  const btn = $('btn-revive');
+  btn.disabled = state.reviveUsed;
+  btn.textContent = state.reviveUsed ? '本关复活机会已用完（每关限 1 次）' : '🎬 模拟看广告复活 +10 秒并高亮 1 处提示';
+  showScreen('screen-fail');
+}
+/* 三关全过：发放猫粮 / 提示卡 / 盲盒机会，生成分享文案 */
+function onClearAll() {
+  state.phase = 'clear'; state.doubleUsed = false;
+  playSfx('win');
+  const total = levels.reduce((s, l) => s + l.diffPoints.length, 0);
+  saveBest(state.elapsed, state.wrongCount);
+  grant({ catfood:CONFIG.clearCatFood, hintCard:CONFIG.clearHintCard, draws:1 });
+  $('clear-summary').textContent =
+    '找齐全部 ' + total + ' 处差异，用时 ' + state.elapsed.toFixed(1) + ' 秒，点错 ' + state.wrongCount + ' 次。' +
+    '获得猫粮 +' + CONFIG.clearCatFood + '、提示卡 +' + CONFIG.clearHintCard + '、盲盒机会 +1～';
+  $('clear-best').innerHTML = bestLineHtml();
+  $('share-text').value =
+    '【猫猫美食找茬】我用 ' + state.elapsed.toFixed(1) + ' 秒找齐了 3 关共 ' + total + ' 处差异，点错 ' +
+    state.wrongCount + ' 次！来试试能不能比我更快～（纯线上互动娱乐与广告变现原型演示，奖品均为游戏内虚拟道具/猫粮/皮肤，不涉及现金提现、不诱导充值、不强制分享、不收集个人隐私）';
+  $('btn-double').disabled = false;
+  $('btn-double').textContent = '🎬 看广告领双倍通关猫粮（+' + CONFIG.doubleCatFood + '）';
+  refreshDrawsText(); renderEconomy();
+  showScreen('screen-clear');
+}
+
+/* ==========================================================================
+ * 5. 广告适配层 ADAPTER —— 可替换真实 SDK 的单一接口
+ *    【迁移小游戏 SDK 时只改这两个函数体】见文件底部【SDK 迁移指南】。
+ *    约束：广告必须用户主动点击触发；模拟弹窗倒计时完成后才 callback 发奖；
+ *          关闭 / 取消不发奖；插屏只在关卡结算 / 退出时出现且可跳过。
+ * ========================================================================== */
+
+/* 激励视频：弹窗倒计时 → 用户再点「领取奖励」→ 才执行 callback。
+ * 倒计时由全局唯一 tick 驱动（不新增 setInterval）。 */
+function showRewardedAd(callback, label) {
+  if (state.pendingAd) return;                 // 防重入 / 防误触
+  state.pendingAd = { callback, label };
+  state.adUntil = performance.now() + CONFIG.adSeconds * 1000;
+  state.adReady = false;
+  $('ad-label').textContent = (label || '演示广告') + ' · 播放中，看完并点击领取后才发奖';
+  $('ad-strip').textContent = '本弹窗为本机模拟，不接真实广告 SDK、不加载外部内容、不收集任何数据。';
+  $('btn-ad-claim').disabled = true;
+  $('btn-ad-claim').textContent = '⏳ 请等待播放完成';
+  $('ad-count').textContent = String(CONFIG.adSeconds);
+  openModal('modal-ad');
+  renderAdCountdown();
+}
+/* 插屏：仅关卡结算 / 退出调用，可跳过、不遮挡关键操作 */
+function showInterstitial(onDone, label) {
+  state.interstitialAfter = onDone;
+  state.interstitialUntil = performance.now() + CONFIG.interstitialSeconds * 1000;
+  $('interstitial-label').textContent = label || '演示插屏广告，可随时跳过';
+  renderInterstitial();
+  openModal('modal-interstitial');
+}
+/* 广告完成（tick 判定） */
+function finishAd() {
+  state.adReady = true;
+  $('ad-count').textContent = '✓';
+  $('ad-label').textContent = '✅ 播放完成，请主动点击「领取奖励」';
+  $('btn-ad-claim').disabled = false;
+  $('btn-ad-claim').textContent = '🎁 领取奖励';
+  playSfx('hint');
+}
+/* 领取：唯一发放时机 */
+function claimAd() {
+  if (!state.adReady || !state.pendingAd) return;
+  const cb = state.pendingAd.callback;
+  state.pendingAd = null; state.adReady = false;
+  closeModals();
+  if (typeof cb === 'function') cb();          // 点位专属奖励只在完成后发放
+  grant({ catfood:CONFIG.adThankFood });        // 统一观看感谢粮：模拟广告的猫粮来源
+  renderEconomy(); refreshDrawsText(); renderHud();
+}
+/* 取消 / 关闭：不发奖 */
+function cancelAd() {
+  state.pendingAd = null; state.adReady = false;
+  closeModals();
+  showToast('已取消演示广告，不发放奖励', false);
+}
+/* 跳过插屏：立即执行后续流程（不发奖） */
+function skipInterstitial() {
+  const cb = state.interstitialAfter;
+  state.interstitialAfter = null;
+  closeModals();
+  if (typeof cb === 'function') cb();
+}
+/* 5 个激励点位的发奖回调（全部经 showRewardedAd → claimAd 才生效） */
+const AD_REWARDS = {
+  /* ① 失败复活：+10 秒并高亮 1 处，每关限 1 次 */
+  revive: () => {
+    if (state.phase !== 'fail') return;
+    if (state.reviveUsed) { showToast('本关复活机会已用完（每关限 1 次）', false); return; }
+    state.reviveUsed = true;
+    state.phase = 'playing'; state.timeLeft = CONFIG.reviveSeconds; state.lastTick = performance.now();
+    pulseFirstUnfound();
+    playSfx('clear'); renderMarks(); renderHud(); showScreen('screen-game'); syncStages();
+    showToast('🎬 演示复活 +' + CONFIG.reviveSeconds + ' 秒，并高亮 1 处提示', true);
+  },
+  /* ② 卡点：游戏中主动入口 +15 秒并高亮 1 处 */
+  stuck: () => {
+    if (state.phase !== 'playing') return;
+    if (state.stuckUsed) { showToast('本关卡点加时已用过（每关限 1 次）', false); return; }
+    const s = loadStore();
+    if (s.items.timeCard <= 0) { showToast('需 1 张加时卡（猫粮商店可兑换）', false); return; }
+    s.items.timeCard -= 1; saveStore(s);
+    state.stuckUsed = true;
+    state.timeLeft += CONFIG.stuckSeconds;
+    pulseFirstUnfound();
+    playSfx('clear'); renderMarks(); renderHud();
+    showToast('⏱ 卡点加时 +' + CONFIG.stuckSeconds + ' 秒，并高亮 1 处提示', true);
+  },
+  /* ③ 提示卡用完：看广告 +1 张（每关限 1 次，hintAdUsed 进关重置） */
+  hintCard: () => {
+    if (state.hintAdUsed) { showToast('本关看广告领提示卡已用过（每关限 1 次）', false); return; }
+    state.hintAdUsed = true;
+    grant({ hintCard:1 }); showToast('🎬 提示卡 +1', true);
+  },
+  /* ④ 盲盒额外抽 1 次 */
+  draw: () => { grant({ draws:1 }); showToast('🎬 盲盒机会 +1', true); openModal('modal-box'); },
+  /* ⑤ 通关双倍猫粮 */
+  double: () => {
+    if (state.doubleUsed) { showToast('本次通关双倍猫粮已领取', false); return; }
+    state.doubleUsed = true;
+    grant({ catfood:CONFIG.doubleCatFood });
+    $('btn-double').disabled = true;
+    $('btn-double').textContent = '✅ 双倍通关猫粮已领取';
+    playSfx('win');
+    showToast('🎬 双倍通关猫粮 +' + CONFIG.doubleCatFood, true);
+  }
+};
+/* 高亮 1 处未找到差异（脉冲圈，revealOnly 不计入已找到） */
+function pulseFirstUnfound() {
+  const rest = levels[state.levelIndex].diffPoints.map((_, i) => i).filter(i => !state.found.has(i));
+  state.pulse = rest.length ? { index:rest[0], until:performance.now() + CONFIG.pulseMs } : null;
+}
+
+/* ==========================================================================
+ * 6. 经济 ECONOMY —— 猫粮软货币 / 道具 / 盲盒机会 / 商店购买
+ * ========================================================================== */
+/* 发放：统一入口，写入存储后刷新所有常驻余额显示 */
+function grant(reward) {
+  const s = loadStore();
+  if (reward.catfood) s.catfood += reward.catfood;
+  if (reward.draws) s.draws = Math.min(9, s.draws + reward.draws);   // 盲盒机会软上限 9
+  Object.keys(reward).forEach(k => {
+    if (k === 'catfood' || k === 'draws') return;
+    if (k in s.items) s.items[k] += reward[k];
+  });
+  if (reward.catfood || reward.draws) s.adWatched += 0; // 保留字段，广告计数由 watchAd 记录
+  saveStore(s); renderEconomy(); renderShop(); refreshDrawsText(); renderHud();
+  return s;
+}
+function watchAd() { const s = loadStore(); s.adWatched += 1; saveStore(s); }
+/* 200 猫粮档「猫猫头像框 / 皮肤」为唯一性道具：skin 标记已拥有即不再出售 */
+function ownsUniqueCosmetic(s) { return (s.items.skin || 0) > 0; }
+/* 商店购买：busy 锁防连点；唯一性校验；先扣粮后发道具；无充值 / 提现入口 */
+function buyShop(id) {
+  if (state.shopBusy) return;
+  state.shopBusy = true;
+  try {
+    const item = shopConfig.find(x => x.id === id);
+    if (!item) return;
+    const s = loadStore();
+    if (item.id === 'skin' && ownsUniqueCosmetic(s)) { showToast('已拥有该装扮，无需重复兑换', false); return; }
+    if (s.catfood < item.cost) { showToast('猫粮不足，还差 ' + (item.cost - s.catfood) + ' 🐟', false); return; }
+    s.catfood -= item.cost;                                                        // ① 先扣粮
+    Object.keys(item.grant).forEach(k => { s.items[k] = (s.items[k] || 0) + item.grant[k]; }); // ② 后发道具
+    saveStore(s); playSfx('win'); renderEconomy(); renderShop(); renderHud();
+    showToast('🛒 兑换成功：' + item.name, true);
+  } finally { state.shopBusy = false; }   // 任何分支都解锁，不产生状态泄漏
+}
+/* 盲盒抽取：Math.random()*100 加权累计区间，支持 0.5% 小数档，不整数化 */
+function drawPrize() {
+  const r = Math.random() * PRIZE_PROB_SUM;
+  let acc = 0;
+  for (const p of prizesConfig) { acc += p.prob; if (r < acc) return p; }
+  return prizesConfig[prizesConfig.length - 1];
+}
+/* 演示奖品码：CATBOX-{YYYYMMDD}-{PRIZEID}-{4位随机}
+ * PRIZEID 取奖项 codePrefix / id 大写，与 prizesConfig 同源；s.records 直接存该格式。
+ * 仅为本机演示记录，不代表真实权益、不可核销 / 提现 / 交易。 */
+function makeCode(prefix) {
+  const d = new Date();
+  const day = String(d.getFullYear()) + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+  const id = String(prefix || 'PRIZE').toUpperCase();
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let r = '';
+  for (let i = 0; i < 4; i++) r += chars.charAt(Math.floor(Math.random() * chars.length));
+  return 'CATBOX-' + day + '-' + id + '-' + r;
+}
+function doLottery() {
+  const s = loadStore();
+  if (s.draws <= 0) { showToast('暂无盲盒机会，可通关 / 看广告 / 模拟分享', false); refreshDrawsText(); return; }
+  s.draws -= 1;
+  const prize = drawPrize();
+  state.lastPrize = prize;
+  const prizeId = String(prize.codePrefix || prize.id || 'PRIZE').toUpperCase();  // 与 prizesConfig 同源
+  const code = makeCode(prizeId);
+  state.lastCode = code;
+  s.records.push({ name:prize.name, code, prefix:prizeId, prob:prize.prob, desc:prize.desc, time:Date.now() });
+  saveStore(s);
+  grant(prize.reward);                 // 发放游戏内虚拟奖励
+  playSfx('draw'); setTimeout(() => playSfx('win'), 430);
+  $('result-title').textContent = '🎉 获得 ' + prize.name;
+  $('result-emoji').textContent = '🎁';
+  $('result-desc').textContent = prize.desc + '（本次抽中概率档位 ' + prize.prob + '%）';
+  $('result-code').textContent = code;
+  $('result-hint').textContent = '演示奖品码与中奖记录已存入本机 localStorage；仅本机演示记录，不代表真实权益。';
+  closeModals(); openModal('modal-result');
+  refreshDrawsText(); renderEconomy();
+}
+
+/* ==========================================================================
+ * 7. 音效 AUDIO —— Web Audio 简单合成，懒创建 + 用户手势后 resume + 静默降级
+ * ========================================================================== */
+let audioCtx = null;
+function ensureAudio() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!audioCtx) audioCtx = new AC();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  } catch (err) { /* 不支持 / 被策略拦截时静默降级 */ }
+}
+function tone(freq, start, dur, type, vol, glideTo) {
+  if (!audioCtx || audioCtx.state !== 'running') return;
+  const t0 = audioCtx.currentTime + start;
+  const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+  osc.type = type || 'sine';
+  osc.frequency.setValueAtTime(freq, t0);
+  if (glideTo) osc.frequency.exponentialRampToValueAtTime(glideTo, t0 + dur);
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(vol || 0.16, t0 + 0.014);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(t0); osc.stop(t0 + dur + 0.03);
+}
+function playSfx(kind) {
+  if (!audioCtx || audioCtx.state !== 'running') return;
+  switch (kind) {
+    case 'correct': tone(660,0,.11,'sine',.16); tone(990,.09,.16,'sine',.14); break;
+    case 'wrong':   tone(260,0,.20,'triangle',.13,150); break;
+    case 'clear':   [523,659,784,1047].forEach((f,i)=>tone(f,i*.085,.20,'sine',.14)); break;
+    case 'draw':    tone(330,0,.42,'triangle',.13,880); tone(880,.42,.13,'sine',.12); break;
+    case 'win':     [523,659,784,1047,1319].forEach((f,i)=>tone(f,i*.09,.26,'sine',.14)); break;
+    case 'hint':    tone(880,0,.10,'sine',.11); tone(1175,.10,.14,'sine',.10); break;
+    case 'tap':     tone(720,0,.07,'sine',.08); break;
+  }
+}
+
+/* ==========================================================================
+ * 8. 存储 STORAGE —— localStorage 读写全在 try/catch 内，降级内存态
+ *    保存：最佳成绩 / 猫粮 / 道具 / 盲盒机会 / 中奖记录 / 广告次数
+ * ========================================================================== */
+const EMPTY_STORE = {
+  best:{ timeSec:null, wrong:null },
+  catfood:CONFIG.initialCatFood,
+  items:{ hintCard:CONFIG.initialHintCard, timeCard:0, frame:0, shard:0, skin:0 },
+  draws:0, records:[], adWatched:0
+};
+function loadStore() {
+  try {
+    const raw = window.localStorage.getItem(CONFIG.storageKey);
+    if (!raw) return JSON.parse(JSON.stringify(EMPTY_STORE));
+    const o = JSON.parse(raw);
+    const d = JSON.parse(JSON.stringify(EMPTY_STORE));
+    return {
+      best:{ timeSec:(o && o.best && typeof o.best.timeSec === 'number') ? o.best.timeSec : null,
+             wrong:(o && o.best && typeof o.best.wrong === 'number') ? o.best.wrong : null },
+      catfood:(o && typeof o.catfood === 'number' && o.catfood >= 0) ? o.catfood : d.catfood,
+      items:Object.assign(d.items, (o && o.items && typeof o.items === 'object') ? o.items : {}),
+      draws:(o && typeof o.draws === 'number' && o.draws >= 0) ? o.draws : 0,
+      records:(o && Array.isArray(o.records)) ? o.records : [],
+      adWatched:(o && typeof o.adWatched === 'number') ? o.adWatched : 0
+    };
+  } catch (err) { return JSON.parse(JSON.stringify(EMPTY_STORE)); }
+}
+function saveStore(obj) {
+  try { window.localStorage.setItem(CONFIG.storageKey, JSON.stringify(obj)); }
+  catch (err) { console.warn('[猫猫美食找茬] 本地存储不可用，成绩与虚拟道具仅在本次会话有效。'); }
+}
+function saveBest(timeSec, wrong) {
+  const s = loadStore();
+  if (s.best.timeSec === null || timeSec < s.best.timeSec) s.best.timeSec = Number(timeSec.toFixed(1));
+  if (s.best.wrong === null || wrong < s.best.wrong) s.best.wrong = wrong;
+  saveStore(s);
+}
+function bestLineHtml() {
+  const b = loadStore().best;
+  return '🏆 最佳成绩：最快通关 <b>' + (b.timeSec === null ? '暂无' : b.timeSec.toFixed(1) + ' 秒') +
+         '</b> · 最少点错 <b>' + (b.wrong === null ? '暂无' : b.wrong + ' 次') + '</b>';
+}
+
+/* ==========================================================================
+ * 9. UI 渲染 UI —— 只改 DOM 内容，不新增事件监听
+ * ========================================================================== */
+const $ = id => document.getElementById(id);
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  const el = $(id); if (el) el.classList.add('active');
+  requestAnimationFrame(syncStages);
+}
+function openModal(id) { const m = $(id); if (m) m.classList.add('active'); }
+function closeModals() { document.querySelectorAll('.modal').forEach(m => m.classList.remove('active')); }
+function showToast(msg, good) {
+  const t = $('toast'); t.textContent = msg;
+  t.classList.toggle('good', !!good); t.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), CONFIG.toastMs);
+}
+/* 常驻经济条：HUD / 开始页 / 商店 / 盲盒 / 通关页 / 失败页统一刷新 */
+function renderEconomy() {
+  const s = loadStore();
+  document.querySelectorAll('[data-catfood]').forEach(el => { el.textContent = String(s.catfood); });
+  document.querySelectorAll('[data-hintcard]').forEach(el => { el.textContent = String(s.items.hintCard); });
+  document.querySelectorAll('[data-timecard]').forEach(el => { el.textContent = String(s.items.timeCard); });
+  document.querySelectorAll('[data-draws]').forEach(el => { el.textContent = String(s.draws); });
+  const ad = $('start-ad-count'); if (ad) ad.textContent = '已看演示广告 ' + s.adWatched + ' 次';
+}
+function renderHud() {
+  const level = levels[state.levelIndex], total = level.diffPoints.length;
+  const s = loadStore();
+  $('hud-level').textContent = '第 ' + (state.levelIndex + 1) + ' / ' + levels.length + ' 关 · ' + level.title;
+  const timer = $('hud-timer'); timer.textContent = fmt(state.timeLeft);
+  timer.classList.toggle('danger', state.timeLeft <= 10);
+  $('hud-bar').style.width = clamp(state.timeLeft / level.timeLimit * 100, 0, 100) + '%';
+  $('hud-found').textContent = state.found.size + ' / ' + total;
+  $('hud-dots').innerHTML = level.diffPoints.map((_, i) => '<i class="' + (state.found.has(i) ? 'on' : '') + '"></i>').join('');
+  const limit = level.hintCount || 2;
+  const usable = Math.min(s.items.hintCard, Math.max(0, limit - state.usedThisLevel));
+  const hintBtn = $('btn-hint');
+  /* allowHint === false 时隐藏按钮；其余常驻，余额为 0 时仍可点开广告点位 ③ */
+  hintBtn.style.display = (level.allowHint === false) ? 'none' : '';
+  hintBtn.disabled = state.phase !== 'playing' || level.allowHint === false;
+  hintBtn.innerHTML = '💡 提示 <span class="hint-count">(本关 ' + usable + '/' + limit + ' · 库存 ' + s.items.hintCard + ' 张)</span>';
+  /* 卡点入口：仅在「剩余 ≤10s 且仍有未找到差异」的卡点条件下可点，避免主流程干扰 */
+  const stuckOk = state.timeLeft <= 10 && state.found.size < total;
+  $('btn-stuck').disabled = state.phase !== 'playing' || state.stuckUsed || s.items.timeCard <= 0 || !stuckOk;
+  $('btn-stuck').textContent = state.stuckUsed ? '本关加时已用'
+    : (!stuckOk ? ('⏳ 卡点可用 +' + CONFIG.stuckSeconds + 's')
+                : ('🎬 看广告 +' + CONFIG.stuckSeconds + 's' + (s.items.timeCard > 0 ? '（⏱' + s.items.timeCard + '）' : '（需加时卡）')));
+}
+function marksInner() {
+  const out = [];
+  levels[state.levelIndex].diffPoints.forEach((d, i) => {
+    if (state.found.has(i)) out.push('<div class="mark" style="left:' + (d.x*100).toFixed(3) + '%;top:' + (d.y*100).toFixed(3) + '%"></div>');
+  });
+  if (state.pulse && !state.found.has(state.pulse.index)) {
+    const d = levels[state.levelIndex].diffPoints[state.pulse.index];
+    if (d) out.push('<div class="mark pulse" style="left:' + (d.x*100).toFixed(3) + '%;top:' + (d.y*100).toFixed(3) + '%"></div>');
+  }
+  return out.join('');
+}
+function renderMarks() {
+  const html = marksInner();
+  document.querySelectorAll('.marks').forEach(m => { m.innerHTML = html; });
+}
+/* 概率公示：唯一渲染源，遍历 prizesConfig 插值，禁止第二份硬编码数字 */
+function renderProbTable() {
+  const rows = prizesConfig.map(p =>
+    '<tr><td><b>' + esc(p.name) + '</b></td><td>' + esc(p.desc) + '</td><td class="prob">' + p.prob + '%</td></tr>').join('');
+  const sum = '<tr class="sum"><td colspan="2">概率合计（启动时已校验 = 100%）</td><td class="prob">' + PRIZE_PROB_SUM + '%</td></tr>';
+  ['prob-tbody','box-prob-tbody'].forEach(id => { const el = $(id); if (el) el.innerHTML = rows + sum; });
+}
+function refreshDrawsText() {
+  const n = loadStore().draws;
+  $('box-chances').textContent = '剩余盲盒机会：' + n + ' 次';
+  const btn = $('btn-draw');
+  btn.disabled = n <= 0;
+  btn.textContent = n > 0 ? '🎲 开启盲盒（消耗 1 次）' : '暂无机会，可通关 / 看广告 / 模拟分享';
+}
+function renderShop() {
+  const s = loadStore();
+  $('shop-list').innerHTML = shopConfig.map(it => {
+    const owned = it.id === 'skin' && ownsUniqueCosmetic(s);
+    const poor = s.catfood < it.cost;
+    /* 余额不足：置灰 + aria-disabled（保留可点击以给出「猫粮不足」提示，非纯 disabled）
+       唯一性装扮已拥有：aria-disabled + 原生 disabled 真禁用，文案「已拥有」且不扣粮 */
+    const attrs = (owned || poor)
+      ? ' class="buy buy-off" aria-disabled="true"' + (owned ? ' disabled' : '')
+      : ' class="buy"';
+    return '<div class="shop-item"><div class="ico">' + it.icon + '</div><div class="info"><b>' + esc(it.name) +
+      '</b><div>' + esc(it.desc) + '</div><div>价格：🐟 <b>' + it.cost + '</b> 猫粮</div></div>' +
+      '<button data-action="shop-buy" data-id="' + esc(it.id) + '"' + attrs + '>' +
+      (owned ? '已拥有' : '兑换') + '</button></div>';
+  }).join('');
+}
+function renderAdCountdown() {
+  if (!state.pendingAd) return;
+  const left = Math.max(0, (state.adUntil - performance.now()) / 1000);
+  $('ad-count').textContent = state.adReady ? '✓' : String(Math.ceil(left));
+}
+function renderInterstitial() {
+  const left = Math.max(0, (state.interstitialUntil - performance.now()) / 1000);
+  $('btn-inter-skip').textContent = '跳过广告 (' + Math.ceil(left) + ')';
+}
+/* 复制：clipboard.writeText 失败降级 execCommand */
+function copyText(text) {
+  const fallback = () => {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.focus(); ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast(ok ? '已复制到剪贴板 📄' : '复制失败，请长按手动复制', ok);
+    } catch (err) { showToast('复制失败，请长按手动复制', false); }
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => showToast('已复制到剪贴板 📄', true)).catch(fallback);
+  } else fallback();
+}
+
+/* ==========================================================================
+ * 10. 初始化 INIT —— 事件绑定只做一次
+ * ========================================================================== */
+function startLevel(index) {
+  const level = levels[index];
+  state.levelIndex = index; state.phase = 'playing';
+  state.timeLeft = level.timeLimit; state.lastTick = performance.now();
+  state.found = new Set(); state.pulse = null;
+  state.reviveUsed = false; state.stuckUsed = false;   // 进入新关重置广告点位上限
+  state.hintAdUsed = false;                            // 进入新关重置「看广告领提示卡」上限
+  state.usedThisLevel = 0;                             // 进入新关重置本关提示消耗计数
+  const landscape = window.innerWidth > window.innerHeight || window.innerWidth >= 900;
+  $('compare').className = 'compare ' + (landscape ? 'row' : 'col');
+  document.querySelectorAll('.panel').forEach((panel, i) => drawScene(level, i, panel));
+  renderMarks(); renderHud(); renderEconomy();
+  showScreen('screen-game'); syncStages();
+}
+function startGame() {
+  closeModals();
+  state.elapsed = 0; state.wrongCount = 0; state.doubleUsed = false; state.interstitialUsed = false;
+  startLevel(0);
+}
+/* 提示：每次固定消耗 1 张全局 hintCards 库存；本关上限由 levels[].hintCount 控制
+ * 实际可用 = min(hintCards, hintCount − usedThisLevel)，usedThisLevel 进关重置。
+ * 提示只高亮 1 处未找到差异（revealOnly），不自动计分。 */
+function useHint() {
+  const level = levels[state.levelIndex];
+  if (state.phase !== 'playing') return;
+  const s = loadStore();
+  const limit = level.hintCount || 2;
+  const usable = Math.min(s.items.hintCard, Math.max(0, limit - state.usedThisLevel));
+  if (usable <= 0) {
+    if (s.items.hintCard <= 0) {
+      /* ③ 激励点位：提示卡用完 → 看广告 +1 张（不形成死局），本关限 1 次 */
+      if (state.hintAdUsed) { showToast('本关看广告领提示卡已用过，可到猫粮商店兑换', false); return; }
+      showRewardedAd(AD_REWARDS.hintCard, '看演示广告领 1 张提示卡');
+      showToast('提示卡用完啦，看完演示广告即可 +1 张', false);
+    } else {
+      showToast('本关提示次数已用完，下一关继续可用（库存 ' + s.items.hintCard + ' 张）', false);
+    }
+    return;
+  }
+  const rest = level.diffPoints.map((_, i) => i).filter(i => !state.found.has(i));
+  if (!rest.length) { showToast('本关差异已全部找到啦～', true); return; }
+  s.items.hintCard -= 1; saveStore(s);
+  state.usedThisLevel += 1;
+  state.pulse = { index:rest[0], until:performance.now() + CONFIG.pulseMs };
+  playSfx('hint'); renderMarks(); renderHud(); renderEconomy();
+  showToast('💡 提示：留意紫色脉冲圈位置（不计入已找到）', true);
+}
+
+/* 唯一一次 click 委托：所有按钮、图片点击、手势后音频恢复都走这里 */
+function onGlobalClick(e) {
+  ensureAudio();
+  const btn = e.target.closest ? e.target.closest('[data-action]') : null;
+  if (btn) {
+    const a = btn.dataset.action;
+    playSfx('tap');
+    switch (a) {
+      case 'start':        startGame(); break;
+      case 'restart':      startGame(); break;
+      case 'play-again':   startGame(); break;
+      case 'hint':         useHint(); break;
+      /* 商店仅在非关卡进行中可开，防止游戏中打开弹窗遮挡找茬画面 */
+      case 'shop-open':    if (state.phase === 'playing') return; renderShop(); renderEconomy(); openModal('modal-shop'); break;
+      case 'shop-buy':     buyShop(btn.dataset.id); break;
+      case 'prob-open':    renderProbTable(); openModal('modal-prob'); break;
+      case 'go-box':       renderProbTable(); refreshDrawsText(); renderEconomy(); openModal('modal-box'); break;
+      case 'box-draw':     doLottery(); break;
+      case 'copy-share':   copyText($('share-text').value); break;
+      case 'copy-code':    if (state.lastCode) copyText(state.lastCode); break;
+      case 'close-modal':  closeModals(); break;
+      case 'share-demo':   grant({ draws:1 }); showToast('🤝 演示交互：盲盒机会 +1（不强制真实分享）', true); break;
+      /* 广告适配层：全部由用户主动点击触发 */
+      case 'ad-revive':    showRewardedAd(AD_REWARDS.revive, '失败复活 +10 秒并高亮 1 处'); break;
+      case 'ad-stuck':     showRewardedAd(AD_REWARDS.stuck, '卡点 +15 秒并高亮 1 处（消耗 1 张加时卡）'); break;
+      case 'ad-draw':      showRewardedAd(AD_REWARDS.draw, '盲盒机会 +1'); break;
+      case 'ad-double':    showRewardedAd(AD_REWARDS.double, '双倍通关猫粮 +' + CONFIG.doubleCatFood); break;
+      case 'ad-claim':     if (state.adReady) { watchAd(); claimAd(); } break;
+      case 'ad-close':     cancelAd(); break;
+      case 'interstitial-skip': skipInterstitial(); break;
+    }
+    return;
+  }
+  if (state.phase === 'playing') {
+    const panel = e.target.closest ? e.target.closest('.panel') : null;
+    if (panel && $('compare').contains(panel)) handlePanelClick(e, panel);
+  }
+}
+
+/* 全局唯一计时器：只创建一次，同时驱动游戏倒计时 / 广告倒计时 / 插屏 / 脉冲圈 */
+function startTimerOnce() {
+  if (timerId !== null) return;
+  timerId = setInterval(() => {
+    const now = performance.now();
+    const dt = (now - state.lastTick) / 1000;
+    state.lastTick = now;
+    if (state.pulse && now > state.pulse.until) { state.pulse = null; renderMarks(); }
+    /* 激励广告倒计时：到点才允许领取，取消则 pendingAd 为空自然停止 */
+    if (state.pendingAd && !state.adReady && now >= state.adUntil) finishAd();
+    if (state.pendingAd && !state.adReady) renderAdCountdown();
+    /* 插屏：倒计时结束自动跳过（可随时手动跳过） */
+    if (state.interstitialAfter && now >= state.interstitialUntil) skipInterstitial();
+    else if (state.interstitialAfter) renderInterstitial();
+    if (state.phase !== 'playing') return;
+    state.timeLeft = Math.max(0, state.timeLeft - dt);
+    state.elapsed += dt;
+    renderHud();
+    if (state.timeLeft <= 0) onFail();
+  }, CONFIG.tickMs);
+}
+function init() {
+  /* 唯一一次事件绑定（document click 委托 + window resize），不重复、不泄漏 */
+  document.addEventListener('click', onGlobalClick);
+  window.addEventListener('resize', () => {
+    const landscape = window.innerWidth > window.innerHeight || window.innerWidth >= 900;
+    $('compare').className = 'compare ' + (landscape ? 'row' : 'col');
+    syncStages();
+  });
+  $('preset-tag').textContent = PRESETS[ACTIVE_PRESET].name;
+  $('start-best').innerHTML = bestLineHtml();
+  renderProbTable(); renderShop(); renderEconomy(); refreshDrawsText(); renderHud();
+  startTimerOnce();
+}
+init();
+
+/* ==========================================================================
+ * 【替换指南】后续接入真实 AI 生成图时，只需改 3 处，逻辑完全不用动：
+ *   ① PRESETS[ACTIVE_PRESET].levels[?].imageA / imageB 填图片地址
+ *   ② 同一 level 的 diffPoints：x/y（0~1 相对坐标）、label、desc
+ *   ③ 可选：level.title / diffDescriptions（后者由 diffPoints 自动派生）
+ *   判定永远只看 diffPoints，绘图只看 imageA/imageB 或 art；两者由同一配置管理。
+ *
+ * 【SDK 迁移指南】迁移到小游戏 / 真实广告 SDK 只需 3 步：
+ *   ① 改 showRewardedAd(callback, label) 函数体：换成 SDK 的 createRewardedVideoAd /
+ *      onClose(e => { if (e && e.isEnded) callback(); })，保留「完成后才 callback」语义；
+ *   ② 改 showInterstitial() 函数体：换成 SDK 插屏 show()/onClose(onDone)，
+ *      保留「仅关卡结算 / 退出调用、可跳过」的调用点约束；
+ *   ③ 配置广告位 id 与平台差异（可加在 CONFIG 中），其余 AD_REWARDS 发奖回调、
+ *      claimAd / cancelAd / tick 驱动与 UI 渲染均无需改动。
+ * ========================================================================== */
+</script>
+</body>
+</html>
